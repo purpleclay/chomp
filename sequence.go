@@ -220,6 +220,9 @@ func BracketAngled() Combinator[string] {
 // must match. For better performance, try and order the combinators from
 // most to least likely to match.
 //
+// If every alternative fails, the returned [AlternativesError] reports the one
+// that got furthest into the input.
+//
 // If a [CutError] is encountered during parsing, backtracking stops immediately
 // and the error is propagated. This allows [Cut] to commit to a parsing path.
 //
@@ -245,7 +248,7 @@ func First[T any](c ...Combinator[T]) Combinator[T] {
 		}
 
 		var out T
-		return s, out, AlternativesError{Errs: errs}
+		return s, out, newAlternativesError(errs, s.Pos())
 	}
 }
 

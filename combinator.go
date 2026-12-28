@@ -1,6 +1,7 @@
 package chomp
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -258,7 +259,10 @@ func (e CombinatorParseError) labelSuffix() string {
 // failed. Unlike reading [CombinatorParseError.State] directly, this works
 // correctly whether or not the error has been finalised (see [Finalize]).
 func (e CombinatorParseError) Offset() int {
-	return e.snapshot().offset
+	if e.finalized != nil {
+		return e.finalized.offset
+	}
+	return e.State.Pos()
 }
 
 // Position returns the 1-based line and rune-aware column where parsing
@@ -444,41 +448,84 @@ func (e RangedParserError) LogValue() slog.Value {
 	return slog.StringValue(e.Error())
 }
 
-// AlternativesError is returned by [First] when every alternative fails.
-// Unwrap exposes each alternative's own error, in the order attempted, via
-// the multi-error form (the same shape [errors.Join] uses) so
-// errors.Is/errors.As can inspect any of them, not just the first.
+// AlternativesError is returned by [First] when every alternative fails. It
+// reports the alternative that failed furthest into the input, or the first
+// one attempted if several failed at the same offset. Unwrap exposes every
+// alternative's own error via the multi-error form (the same shape
+// [errors.Join] uses) so errors.Is/errors.As can inspect any of them.
 type AlternativesError struct {
 	// Errs contains each attempted alternative's own error, in the order
 	// [First] tried them. Never includes an alternative past a [CutError]:
 	// a cut exits immediately rather than continuing to the next
 	// alternative.
 	Errs []error
+
+	// deepest is the index within Errs of the error to report, and offset
+	// is where it occurred. Both are resolved once, by [First]: working them
+	// out on demand would repeat the search at every level of a nested First.
+	deepest int
+	offset  int
 }
 
-// Error renders the first attempted alternative's own message. Unlike
-// [errors.Join], this stays single-line: joining every alternative's
-// message would break Error's single-line guarantee.
+// newAlternativesError reports the deepest of errs, raised by alternatives
+// that were all attempted from start. Errors without a position count as
+// failing at start.
+func newAlternativesError(errs []error, start int) AlternativesError {
+	alt := AlternativesError{Errs: errs, offset: start}
+	for i, err := range errs {
+		if offset := failureOffset(err); offset > alt.offset {
+			alt.deepest, alt.offset = i, offset
+		}
+	}
+	return alt
+}
+
+// failureOffset returns the byte offset err occurred at, or zero if it has no
+// position.
+func failureOffset(err error) int {
+	for err != nil {
+		switch e := err.(type) {
+		case CombinatorParseError:
+			return e.Offset()
+		case AlternativesError:
+			return e.offset
+		}
+		err = errors.Unwrap(err)
+	}
+	return 0
+}
+
+// Error renders the deepest alternative's own message. Unlike [errors.Join],
+// this stays single-line: joining every alternative's message would break
+// Error's single-line guarantee.
 func (e AlternativesError) Error() string {
 	if len(e.Errs) == 0 {
 		return "chomp: no alternatives matched"
 	}
-	return e.Errs[0].Error()
+	return e.Errs[e.deepest].Error()
 }
 
 // Unwrap returns every attempted alternative's error, letting
-// errors.Is/errors.As reach any of them.
+// errors.Is/errors.As reach any of them. The deepest comes first, so
+// errors.As finds the same error that Error renders.
 func (e AlternativesError) Unwrap() []error {
-	return e.Errs
+	if e.deepest == 0 {
+		return e.Errs
+	}
+
+	errs := make([]error, 0, len(e.Errs))
+	errs = append(errs, e.Errs[e.deepest])
+	errs = append(errs, e.Errs[:e.deepest]...)
+	return append(errs, e.Errs[e.deepest+1:]...)
 }
 
-// LogValue delegates to the first alternative's LogValue if it implements
+// LogValue delegates to the deepest alternative's LogValue if it implements
 // [slog.LogValuer], otherwise falls back to its Error() string.
 func (e AlternativesError) LogValue() slog.Value {
 	if len(e.Errs) == 0 {
 		return slog.StringValue(e.Error())
 	}
-	if lv, ok := e.Errs[0].(slog.LogValuer); ok {
+	if lv, ok := e.Errs[e.deepest].(slog.LogValuer); ok {
 		return lv.LogValue()
 	}
 	return slog.StringValue(e.Error())
