@@ -2,6 +2,7 @@ package chomp_test
 
 import (
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -176,6 +177,82 @@ func TestFirstAllAlternativesFail(t *testing.T) {
 
 	assert.Equal(t, altErr.Errs[0].Error(), err.Error(), "Error() must match the first alternative's message")
 	assert.NotContains(t, err.Error(), "\n")
+}
+
+func TestFirstReportsDeepestFailure(t *testing.T) {
+	t.Parallel()
+
+	semver := chomp.Recognize(chomp.All(
+		chomp.Digit(), chomp.Tag("."), chomp.Digit(), chomp.Tag("."), chomp.Digit()))
+	latest := chomp.Tag("latest")
+
+	var nested chomp.Combinator[string]
+	nested = func(s chomp.State) (chomp.State, string, error) {
+		return chomp.First(
+			chomp.Digit(),
+			chomp.Delimited(chomp.Tag("("), nested, chomp.Tag(")")))(s)
+	}
+	const depth = 64
+
+	tests := []struct {
+		name     string
+		parser   chomp.Combinator[string]
+		input    string
+		offset   int
+		expected string
+	}{
+		{"DeepestAttemptedFirst", chomp.First(semver, latest), "1.4.x", 4, "digit"},
+		{"DeepestAttemptedLast", chomp.First(latest, semver), "1.4.x", 4, "digit"},
+		{"DeepestInNestedFirst", chomp.First(latest, chomp.First(latest, semver)), "1.4.x", 4, "digit"},
+		{"DeepestBeneathLabel", chomp.First(latest, chomp.Label("version", semver)), "1.4.x", 4, "digit"},
+		{"TieKeepsFirstAttempted", chomp.First(chomp.Tag("let"), chomp.Tag("const")), "lex", 0, `"let"`},
+		{"TiePastStartOfInput", chomp.Preceded(chomp.Tag("> "), chomp.First(chomp.Tag("let"), chomp.Tag("const"))), "> lex", 2, `"let"`},
+		{"Recursive", nested, "((42)", 5, `")"`},
+		{"RecursiveDeeplyNested", nested, strings.Repeat("(", depth) + "42", depth + 2, `")"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, _, rawErr := tt.parser(chomp.NewState(tt.input))
+			_, _, runErr := tt.parser.Run(tt.input)
+
+			for _, err := range []error{rawErr, runErr} {
+				var pe chomp.CombinatorParseError
+				require.ErrorAs(t, err, &pe)
+				assert.Equal(t, tt.offset, pe.Offset())
+				assert.Contains(t, pe.Snippet(), "^ expected "+tt.expected)
+				assert.Equal(t, pe.Error(), err.Error(), "Error() must render the error errors.As reaches")
+
+				var lv slog.LogValuer
+				require.ErrorAs(t, err, &lv)
+				assert.Equal(t, pe.LogValue(), lv.LogValue())
+			}
+		})
+	}
+}
+
+func TestFirstDeepestFailureKeepsEveryAlternative(t *testing.T) {
+	t.Parallel()
+
+	errCustom := errors.New("custom")
+	custom := func(s chomp.State) (chomp.State, string, error) { return s, "", errCustom }
+
+	_, _, err := chomp.First(
+		chomp.Tag("latest"),
+		custom,
+		chomp.Preceded(chomp.Tag("1."), chomp.Tag("5"))).Run("1.4")
+
+	var altErr chomp.AlternativesError
+	require.ErrorAs(t, err, &altErr)
+	require.Len(t, altErr.Errs, 3)
+	assert.Contains(t, altErr.Errs[0].Error(), `expected "latest"`)
+	assert.Equal(t, errCustom, altErr.Errs[1])
+	assert.Contains(t, altErr.Errs[2].Error(), `expected "5"`)
+
+	assert.Equal(t, []error{altErr.Errs[2], altErr.Errs[0], altErr.Errs[1]}, altErr.Unwrap())
+	assert.ErrorIs(t, err, errCustom)
+	assert.Equal(t, altErr.Errs[2].Error(), err.Error())
 }
 
 func TestAll(t *testing.T) {

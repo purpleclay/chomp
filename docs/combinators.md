@@ -188,7 +188,7 @@ chomp.All(chomp.Tag("Hello"), chomp.Until("W"), chomp.Tag("World!")).Run("Hello,
 
 ### First
 
-Tries each combinator in order, returning the first successful match. If every alternative fails, the returned error is a `chomp.AlternativesError` holding each alternative's own error, in the order attempted (`Error()` renders the first one; `errors.Is`/`errors.As` can reach any of them via `Unwrap() []error`).
+Tries each combinator in order, returning the first successful match. If every alternative fails, the returned error is a `chomp.AlternativesError` holding each alternative's own error in `Errs`, in the order attempted. `Error()`, `LogValue()` and `errors.As` report the alternative that got furthest into the input, or the first one attempted if several failed at the same offset.
 
 ```go
 chomp.First(chomp.Tag("Good Morning"), chomp.Tag("Hello")).Run("Hello, World!")
@@ -865,7 +865,7 @@ None of these wrapper types expose a string field to classify a failure by - eve
 
 - **`chomp.ParserError`**, **`chomp.RangedParserError`** - internal wrappers most combinators add; `errors.As` still reaches the underlying `chomp.CombinatorParseError` straight through them.
 - **`chomp.CutError`** - returned once `Cut` has committed to a parsing path; `errors.As(err, &chomp.CutError{})` distinguishes a fatal failure from a recoverable one.
-- **`chomp.AlternativesError`** - returned by `First` when every alternative fails; `Unwrap() []error` (the same multi-error form `errors.Join` uses) lets `errors.Is`/`errors.As` inspect any attempted alternative, not just the one `Error()` renders.
+- **`chomp.AlternativesError`** - returned by `First` when every alternative fails; `Unwrap() []error` (the same multi-error form `errors.Join` uses) lets `errors.Is`/`errors.As` inspect any attempted alternative, starting with the deepest failure, which is the one `Error()` renders.
 - **`chomp.CombinatorParseError.Cause`** - set by `MapRes` to the mapper's own error; reachable via `errors.Is`/`errors.As` through `Unwrap`, so a caller can branch on a stdlib sentinel with no chomp-specific vocabulary at all.
 
 Combining position, grammar context, and a stdlib sentinel in one grammar:
