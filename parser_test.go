@@ -138,6 +138,18 @@ It's a great day`,
 			ext:   "こんにちは、おはよう",
 		},
 		{
+			name:  "MalformedUTF8BeforeCRLF",
+			input: "caf\xe9\r\nnext",
+			rem:   "next",
+			ext:   "caf\xe9",
+		},
+		{
+			name:  "MalformedUTF8AtEnd",
+			input: "caf\xe9",
+			rem:   "",
+			ext:   "caf\xe9",
+		},
+		{
 			name: "EmptyLineBeforeLF",
 			input: `
 こんにちは、おはよう`,

@@ -246,6 +246,36 @@ func TestIsNot(t *testing.T) {
 	}
 }
 
+func TestMalformedUTF8ByteOffsets(t *testing.T) {
+	t.Parallel()
+
+	normal, escaped := chomp.Char('a'), chomp.Char('!')
+	tests := []struct {
+		name  string
+		parse chomp.Combinator[string]
+		input string
+		rem   string
+		ext   string
+	}{
+		{"IsA/Small", chomp.IsA("\ufffd"), "\ufffd\xff,tea", ",tea", "\ufffd\xff"},
+		{"IsA/Large", chomp.IsA("\ufffdabcdefg"), "\ufffd\xff,tea", ",tea", "\ufffd\xff"},
+		{"IsNot/Small", chomp.IsNot(","), "caf\xe9,tea", ",tea", "caf\xe9"},
+		{"IsNot/Large", chomp.IsNot(",;:|!?#="), "caf\xe9,tea", ",tea", "caf\xe9"},
+		{"Escaped", chomp.Escaped(normal, utf8.RuneError, escaped), "\xff!x", "x", "\xff!"},
+		{"EscapedTransform", chomp.EscapedTransform(normal, utf8.RuneError, escaped), "\xff!x", "x", "!"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			rem, ext, err := tt.parse.Run(tt.input)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.rem, rem)
+			assert.Equal(t, tt.ext, ext)
+		})
+	}
+}
+
 func TestUntil(t *testing.T) {
 	t.Parallel()
 

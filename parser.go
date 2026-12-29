@@ -1,8 +1,6 @@
 package chomp
 
-import (
-	"unicode/utf8"
-)
+import "strings"
 
 // Crlf must match a strict CRLF '\r\n' line ending. It never matches a bare
 // LF or a bare CR; see [LineEnding] to also accept a bare LF, and [Eol] for
@@ -55,12 +53,9 @@ func LineEnding() Combinator[string] {
 func Eol() Combinator[string] {
 	return func(s State) (State, string, error) {
 		rest := s.Rest()
-		pos := 0
-		for _, c := range rest {
-			if c == '\n' || c == '\r' {
-				break
-			}
-			pos += utf8.RuneLen(c)
+		pos := strings.IndexAny(rest, lineTerminators)
+		if pos == -1 {
+			pos = len(rest)
 		}
 
 		matched := rest[:pos]

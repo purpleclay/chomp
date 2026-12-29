@@ -154,12 +154,12 @@ func IsA(str string) Combinator[string] {
 
 		return func(s State) (State, string, error) {
 			rest := s.Rest()
-			pos := 0
-			for _, sc := range rest {
+			pos := len(rest)
+			for i, sc := range rest {
 				if _, ok := charSet[sc]; !ok {
+					pos = i
 					break
 				}
-				pos += utf8.RuneLen(sc)
 			}
 
 			if pos == 0 {
@@ -172,17 +172,17 @@ func IsA(str string) Combinator[string] {
 
 	return func(s State) (State, string, error) {
 		rest := s.Rest()
-		pos := 0
+		pos := len(rest)
 
 	match:
-		for _, sc := range rest {
+		for i, sc := range rest {
 			for _, strc := range str {
 				if sc == strc {
-					pos += utf8.RuneLen(sc)
 					continue match
 				}
 			}
-			break match
+			pos = i
+			break
 		}
 
 		if pos == 0 {
@@ -211,12 +211,12 @@ func IsNot(str string) Combinator[string] {
 
 		return func(s State) (State, string, error) {
 			rest := s.Rest()
-			pos := 0
-			for _, sc := range rest {
+			pos := len(rest)
+			for i, sc := range rest {
 				if _, ok := charSet[sc]; ok {
+					pos = i
 					break
 				}
-				pos += utf8.RuneLen(sc)
 			}
 
 			if pos == 0 {
@@ -229,16 +229,16 @@ func IsNot(str string) Combinator[string] {
 
 	return func(s State) (State, string, error) {
 		rest := s.Rest()
-		pos := 0
+		pos := len(rest)
 
 	match:
-		for _, sc := range rest {
+		for i, sc := range rest {
 			for _, strc := range str {
 				if sc == strc {
+					pos = i
 					break match
 				}
 			}
-			pos += utf8.RuneLen(sc)
 		}
 
 		if pos == 0 {
@@ -376,9 +376,8 @@ func Escaped(normal Combinator[string], escape rune, escapable Combinator[string
 				continue
 			}
 
-			r, _ := utf8.DecodeRuneInString(cur.Rest())
+			r, escLen := utf8.DecodeRuneInString(cur.Rest())
 			if r == escape {
-				escLen := utf8.RuneLen(escape)
 				if len(cur.Rest()) <= escLen {
 					break
 				}
@@ -430,9 +429,8 @@ func EscapedTransform(normal Combinator[string], escape rune, transform Combinat
 				continue
 			}
 
-			r, _ := utf8.DecodeRuneInString(cur.Rest())
+			r, escLen := utf8.DecodeRuneInString(cur.Rest())
 			if r == escape {
-				escLen := utf8.RuneLen(escape)
 				if len(cur.Rest()) <= escLen {
 					break
 				}
