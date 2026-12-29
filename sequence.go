@@ -112,7 +112,7 @@ func RepeatRange[T any](c Combinator[T], n, m int) Combinator[[]T] {
 		for i := range m {
 			tmpRem, out, err := c(rem)
 			if err != nil {
-				if i+1 > n {
+				if i+1 > n && !isCut(err) {
 					break
 				}
 				return s, nil, RangedParserError{
@@ -338,7 +338,7 @@ func ManyN[T any](c Combinator[T], n int) Combinator[[]T] {
 			count++
 		}
 
-		if count < n {
+		if count < n || isCut(err) {
 			return s, nil, RangedParserError{
 				Err:  err,
 				Exec: RangedParserExec{Count: count, Min: n},
@@ -446,6 +446,10 @@ func SeparatedList[T, U any](c Combinator[T], sep Combinator[U]) Combinator[[]T]
 			ext = append(ext, out)
 		}
 
+		if isCut(err) {
+			return s, nil, err
+		}
+
 		return rem, ext, nil
 	}
 }
@@ -461,6 +465,9 @@ func SeparatedList0[T, U any](c Combinator[T], sep Combinator[U]) Combinator[[]T
 	return func(s State) (State, []T, error) {
 		// Try to match first element
 		rem, out, err := c(s)
+		if isCut(err) {
+			return s, nil, err
+		}
 		if err != nil {
 			// If first element fails, return empty (0 is allowed)
 			return s, []T{}, nil
@@ -493,6 +500,10 @@ func SeparatedList0[T, U any](c Combinator[T], sep Combinator[U]) Combinator[[]T
 			ext = append(ext, out)
 		}
 
+		if isCut(err) {
+			return s, nil, err
+		}
+
 		return rem, ext, nil
 	}
 }
@@ -523,6 +534,8 @@ func ManyTill[T, U any](c Combinator[T], term Combinator[U]) Combinator[[]T] {
 					}
 				}
 				return tmpRem, ext, nil
+			} else if isCut(termErr) {
+				return s, nil, termErr
 			}
 
 			// Parse element
@@ -564,6 +577,8 @@ func ManyTill0[T, U any](c Combinator[T], term Combinator[U]) Combinator[[]T] {
 		for {
 			if tmpRem, _, termErr := term(rem); termErr == nil {
 				return tmpRem, ext, nil
+			} else if isCut(termErr) {
+				return s, nil, termErr
 			}
 
 			var out T
@@ -600,7 +615,7 @@ func FoldMany[S, T any](c Combinator[T], init S, reducer func(S, T) S) Combinato
 	return func(s State) (State, S, error) {
 		acc := init
 		var err error
-		var count uint
+		var count int
 
 		rem := s
 		for {
@@ -619,10 +634,10 @@ func FoldMany[S, T any](c Combinator[T], init S, reducer func(S, T) S) Combinato
 			count++
 		}
 
-		if count == 0 {
+		if count == 0 || isCut(err) {
 			return s, init, RangedParserError{
 				Err:  err,
-				Exec: RangedParserExec{Count: 0, Min: 1},
+				Exec: RangedParserExec{Count: count, Min: 1},
 				kind: "fold_many",
 			}
 		}
@@ -648,6 +663,9 @@ func FoldMany0[S, T any](c Combinator[T], init S, reducer func(S, T) S) Combinat
 		rem := s
 		for {
 			tmpRem, out, err := c(rem)
+			if isCut(err) {
+				return s, init, err
+			}
 			if err != nil {
 				break
 			}
@@ -691,10 +709,10 @@ func ManyCount[T any](c Combinator[T]) Combinator[int] {
 			count++
 		}
 
-		if count == 0 {
+		if count == 0 || isCut(err) {
 			return s, 0, RangedParserError{
 				Err:  err,
-				Exec: RangedParserExec{Count: 0, Min: 1},
+				Exec: RangedParserExec{Count: count, Min: 1},
 				kind: "many_count",
 			}
 		}
@@ -718,6 +736,9 @@ func ManyCount0[T any](c Combinator[T]) Combinator[int] {
 		rem := s
 		for {
 			tmpRem, _, err := c(rem)
+			if isCut(err) {
+				return s, 0, err
+			}
 			if err != nil {
 				break
 			}
@@ -969,6 +990,11 @@ func (e CutError) LogValue() slog.Value {
 // backtracking past decision points. Improves error messaging by committing
 // to a parsing path once the cut point is reached.
 //
+// Any combinator that would normally recover from a failure, such as [First],
+// [Opt] or [Many], returns the [CutError] instead. Place Cut after the input
+// that commits to a path: Many(Cut(c)) fails as soon as c stops matching,
+// rather than returning the matches it already has.
+//
 //	// Without Cut, First would try the second alternative
 //	// With Cut, once "if" matches, failure is fatal
 //	chomp.First(
@@ -991,7 +1017,7 @@ func Cut[T any](c Combinator[T]) Combinator[T] {
 // PeekNot succeeds when the inner parser fails without consuming input.
 // Implements negative lookahead for validation. On success, returns an
 // empty string without consuming any input. Pairs with [Peek] for
-// positive lookahead.
+// positive lookahead. A [CutError] from the inner parser is still returned.
 //
 //	chomp.PeekNot(chomp.Tag("Hello")).Run("World!")
 //	// ("World!", "", nil)
@@ -1003,6 +1029,9 @@ func PeekNot[T any](c Combinator[T]) Combinator[string] {
 		_, _, err := c(s)
 		if err == nil {
 			return s, "", CombinatorParseError{State: s, kind: "peek_not"}
+		}
+		if isCut(err) {
+			return s, "", err
 		}
 		return s, "", nil
 	}

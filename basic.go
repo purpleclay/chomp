@@ -374,6 +374,8 @@ func Escaped(normal Combinator[string], escape rune, escapable Combinator[string
 			if newCur, _, err := normal(cur); err == nil && newCur.Pos() > cur.Pos() {
 				cur = newCur
 				continue
+			} else if isCut(err) {
+				return s, "", err
 			}
 
 			r, escLen := utf8.DecodeRuneInString(cur.Rest())
@@ -386,6 +388,8 @@ func Escaped(normal Combinator[string], escape rune, escapable Combinator[string
 				if newCur, _, err := escapable(escState); err == nil && newCur.Pos() > escState.Pos() {
 					cur = newCur
 					continue
+				} else if isCut(err) {
+					return s, "", err
 				}
 			}
 
@@ -427,6 +431,8 @@ func EscapedTransform(normal Combinator[string], escape rune, transform Combinat
 				result.WriteString(ext)
 				cur = newCur
 				continue
+			} else if isCut(err) {
+				return s, "", err
 			}
 
 			r, escLen := utf8.DecodeRuneInString(cur.Rest())
@@ -440,6 +446,8 @@ func EscapedTransform(normal Combinator[string], escape rune, transform Combinat
 					result.WriteString(transformed)
 					cur = newCur
 					continue
+				} else if isCut(err) {
+					return s, "", err
 				}
 			}
 

@@ -525,7 +525,9 @@ chomp.Cond(false, chomp.Tag("Hello")).Run("Hello, World!")
 
 ### Cut
 
-Converts recoverable parsing errors into fatal failures, preventing backtracking past decision points. Improves error messaging by committing to a parsing path. When used with `First`, a `CutError` stops backtracking immediately.
+Converts recoverable parsing errors into fatal failures, preventing backtracking past decision points. Improves error messaging by committing to a parsing path. Any combinator that would normally recover from a failure, such as `First`, `Opt` or `Many`, returns the `CutError` instead.
+
+Place `Cut` after the input that commits to a path. `Many(Cut(c))` fails as soon as `c` stops matching, rather than returning the matches it already has.
 
 ```go
 // Without Cut, First would try the second alternative and succeed
@@ -540,7 +542,7 @@ chomp.First(
 
 ### PeekNot
 
-Succeeds when the inner parser fails without consuming input. Implements negative lookahead for validation. Pairs with `Peek` for positive lookahead.
+Succeeds when the inner parser fails without consuming input. Implements negative lookahead for validation. Pairs with `Peek` for positive lookahead. A `CutError` from the inner parser is still returned.
 
 ```go
 chomp.PeekNot(chomp.Tag("Hello")).Run("World!")
@@ -721,7 +723,7 @@ chomp.Peek(chomp.Tag("Hello")).Run("Hello, World!")
 
 ### Opt
 
-Makes a combinator optional. On failure, returns empty without error.
+Makes a combinator optional. On failure, returns empty without error, unless the failure is a `CutError`.
 
 ```go
 chomp.Opt(chomp.Tag("Hey")).Run("Hello, World!")
