@@ -833,6 +833,191 @@ func TestCutAllowsBacktrackingBeforeCut(t *testing.T) {
 	assert.Equal(t, "if", ext)
 }
 
+// discard drops the output of a combinator, so combinators with differing
+// return types can share a test table.
+func discard[T any](c chomp.Combinator[T]) chomp.Combinator[string] {
+	return chomp.Value(c, "")
+}
+
+func TestCutIsNeverDiscarded(t *testing.T) {
+	t.Parallel()
+
+	// Once "if" matches, a missing "(" is fatal
+	stmt := chomp.Flatten(chomp.All(chomp.Tag("if"), chomp.Cut(chomp.Tag("("))))
+	count := func(acc int, _ string) int { return acc + 1 }
+
+	tests := []struct {
+		name   string
+		parser chomp.Combinator[string]
+		input  string
+		err    string
+	}{
+		{
+			name:   "Opt",
+			parser: chomp.Opt(stmt),
+			input:  "if x",
+			err:    `chomp: parse error at line 1, column 3 (offset 2): expected "("`,
+		},
+		{
+			name:   "PeekNot",
+			parser: chomp.PeekNot(stmt),
+			input:  "if x",
+			err:    `chomp: parse error at line 1, column 3 (offset 2): expected "("`,
+		},
+		{
+			name:   "Many",
+			parser: discard(chomp.Many(stmt)),
+			input:  "if(if x",
+			err:    `chomp: parse error at line 1, column 6 (offset 5): expected "("`,
+		},
+		{
+			name:   "ManyNZeroMinimum",
+			parser: discard(chomp.ManyN(stmt, 0)),
+			input:  "if x",
+			err:    `chomp: parse error at line 1, column 3 (offset 2): expected "("`,
+		},
+		{
+			name:   "RepeatRange",
+			parser: discard(chomp.RepeatRange(stmt, 1, 3)),
+			input:  "if(if x",
+			err:    `chomp: parse error at line 1, column 6 (offset 5): expected "("`,
+		},
+		{
+			name:   "ManyCount",
+			parser: discard(chomp.ManyCount(stmt)),
+			input:  "if(if x",
+			err:    `chomp: parse error at line 1, column 6 (offset 5): expected "("`,
+		},
+		{
+			name:   "ManyCount0",
+			parser: discard(chomp.ManyCount0(stmt)),
+			input:  "if x",
+			err:    `chomp: parse error at line 1, column 3 (offset 2): expected "("`,
+		},
+		{
+			name:   "FoldMany",
+			parser: discard(chomp.FoldMany(stmt, 0, count)),
+			input:  "if(if x",
+			err:    `chomp: parse error at line 1, column 6 (offset 5): expected "("`,
+		},
+		{
+			name:   "FoldMany0",
+			parser: discard(chomp.FoldMany0(stmt, 0, count)),
+			input:  "if x",
+			err:    `chomp: parse error at line 1, column 3 (offset 2): expected "("`,
+		},
+		{
+			name:   "SeparatedListElement",
+			parser: discard(chomp.SeparatedList(stmt, chomp.Tag(","))),
+			input:  "if(,if x",
+			err:    `chomp: parse error at line 1, column 7 (offset 6): expected "("`,
+		},
+		{
+			name:   "SeparatedListSeparator",
+			parser: discard(chomp.SeparatedList(chomp.Tag("a"), stmt)),
+			input:  "aif x",
+			err:    `chomp: parse error at line 1, column 4 (offset 3): expected "("`,
+		},
+		{
+			name:   "SeparatedList0FirstElement",
+			parser: discard(chomp.SeparatedList0(stmt, chomp.Tag(","))),
+			input:  "if x",
+			err:    `chomp: parse error at line 1, column 3 (offset 2): expected "("`,
+		},
+		{
+			name:   "SeparatedList0Element",
+			parser: discard(chomp.SeparatedList0(stmt, chomp.Tag(","))),
+			input:  "if(,if x",
+			err:    `chomp: parse error at line 1, column 7 (offset 6): expected "("`,
+		},
+		{
+			name:   "SeparatedList0Separator",
+			parser: discard(chomp.SeparatedList0(chomp.Tag("a"), stmt)),
+			input:  "aif x",
+			err:    `chomp: parse error at line 1, column 4 (offset 3): expected "("`,
+		},
+		{
+			name:   "ManyTillTerminator",
+			parser: discard(chomp.ManyTill(chomp.AnyChar(), stmt)),
+			input:  "aif xif(",
+			err:    `chomp: parse error at line 1, column 4 (offset 3): expected "("`,
+		},
+		{
+			name:   "ManyTill0Terminator",
+			parser: discard(chomp.ManyTill0(chomp.AnyChar(), stmt)),
+			input:  "if xif(",
+			err:    `chomp: parse error at line 1, column 3 (offset 2): expected "("`,
+		},
+		{
+			name:   "EscapedNormal",
+			parser: chomp.Escaped(stmt, '\\', chomp.OneOf("n")),
+			input:  "if(if x",
+			err:    `chomp: parse error at line 1, column 6 (offset 5): expected "("`,
+		},
+		{
+			name:   "EscapedEscapable",
+			parser: chomp.Escaped(chomp.Alpha(), '\\', chomp.Cut(chomp.Char('n'))),
+			input:  `a\z`,
+			err:    `chomp: parse error at line 1, column 3 (offset 2): expected 'n'`,
+		},
+		{
+			name:   "EscapedTransformNormal",
+			parser: chomp.EscapedTransform(stmt, '\\', chomp.OneOf("n")),
+			input:  "if(if x",
+			err:    `chomp: parse error at line 1, column 6 (offset 5): expected "("`,
+		},
+		{
+			name:   "EscapedTransformTransform",
+			parser: chomp.EscapedTransform(chomp.Alpha(), '\\', chomp.Cut(chomp.Char('n'))),
+			input:  `a\z`,
+			err:    `chomp: parse error at line 1, column 3 (offset 2): expected 'n'`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			rem, ext, err := tt.parser.Run(tt.input)
+
+			var cutErr chomp.CutError
+			require.ErrorAs(t, err, &cutErr)
+			require.EqualError(t, err, tt.err)
+			assert.Equal(t, tt.input, rem)
+			assert.Empty(t, ext)
+		})
+	}
+}
+
+func TestCutReportsPriorMatchCount(t *testing.T) {
+	t.Parallel()
+
+	stmt := chomp.Flatten(chomp.All(chomp.Tag("if"), chomp.Cut(chomp.Tag("("))))
+	count := func(acc int, _ string) int { return acc + 1 }
+
+	tests := []struct {
+		name   string
+		parser chomp.Combinator[string]
+	}{
+		{name: "Many", parser: discard(chomp.Many(stmt))},
+		{name: "RepeatRange", parser: discard(chomp.RepeatRange(stmt, 1, 3))},
+		{name: "ManyCount", parser: discard(chomp.ManyCount(stmt))},
+		{name: "FoldMany", parser: discard(chomp.FoldMany(stmt, 0, count))},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, _, err := tt.parser.Run("if(if(if x")
+
+			var rangedErr chomp.RangedParserError
+			require.ErrorAs(t, err, &rangedErr)
+			assert.Equal(t, 2, rangedErr.Exec.Count)
+		})
+	}
+}
+
 func TestPeekNot(t *testing.T) {
 	t.Parallel()
 

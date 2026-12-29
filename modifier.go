@@ -55,7 +55,8 @@ func MapRes[S, T any](c Combinator[T], mapper func(in T) (S, error)) Combinator[
 // Opt allows a [Combinator] to be optional by discarding its returned
 // error and not modifying the input text upon failure. The inner
 // combinator's remainder is never trusted on failure, even if it
-// partially consumed the input before erroring.
+// partially consumed the input before erroring. A [CutError] is not
+// discarded, as it marks the failure as fatal.
 //
 //	chomp.Opt(chomp.Tag("Hey")).Run("Hello, World!")
 //	// ("Hello, World!", "", nil)
@@ -64,6 +65,9 @@ func Opt[T any](c Combinator[T]) Combinator[T] {
 		rem, out, err := c(s)
 		if err != nil {
 			var def T
+			if isCut(err) {
+				return s, def, err
+			}
 			return s, def, nil
 		}
 
