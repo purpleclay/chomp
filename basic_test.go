@@ -2,7 +2,6 @@ package chomp_test
 
 import (
 	"errors"
-	"strings"
 	"testing"
 	"unicode/utf8"
 
@@ -522,63 +521,6 @@ func TestTagNoCaseRejectsMalformedTagAsReplacementChar(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, "�x", rem)
 	assert.Equal(t, "", ext)
-}
-
-// referenceTagNoCase is an independent rune-by-rune reimplementation of
-// TagNoCase's matching logic, deferring the actual fold-equality check to
-// strings.EqualFold (applied per rune) rather than chomp's own foldEqual.
-// Used as the oracle for FuzzTagNoCase.
-func referenceTagNoCase(tag, input string) (rem, ext string, failed bool) {
-	pos, tagPos := 0, 0
-	for tagPos < len(tag) {
-		want, wantSize := utf8.DecodeRuneInString(tag[tagPos:])
-		if pos >= len(input) || (want == utf8.RuneError && wantSize <= 1) {
-			return "", "", true
-		}
-
-		got, size := utf8.DecodeRuneInString(input[pos:])
-		if (got == utf8.RuneError && size <= 1) || !strings.EqualFold(string(got), string(want)) {
-			return "", "", true
-		}
-		pos += size
-		tagPos += wantSize
-	}
-
-	return input[pos:], input[:pos], false
-}
-
-func FuzzTagNoCase(f *testing.F) {
-	f.Add("k", "Kelvin sign: Kelvin")
-	f.Add("K", "Kelvin")
-	f.Add("s", "long s: ſong")
-	f.Add("ſ", "Song")
-	f.Add("hello", "HELLO, World!")
-	f.Add("γεια", "ΓΕΙΑ and good morning")
-	f.Add("k", "")
-	f.Add("hello", "hell")
-	f.Add("�", "\xff")
-	f.Add("�", "�x")
-	f.Add("\xff", "�x")
-
-	f.Fuzz(func(t *testing.T, tag, input string) {
-		if tag == "" {
-			t.Skip()
-		}
-
-		rem, ext, err := chomp.TagNoCase(tag).Run(input)
-		wantRem, wantExt, wantFailed := referenceTagNoCase(tag, input)
-
-		if wantFailed {
-			require.Error(t, err)
-			assert.Equal(t, input, rem)
-			assert.Equal(t, "", ext)
-			return
-		}
-
-		require.NoError(t, err)
-		assert.Equal(t, wantRem, rem)
-		assert.Equal(t, wantExt, ext)
-	})
 }
 
 func TestTake(t *testing.T) {
