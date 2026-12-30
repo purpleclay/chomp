@@ -4,116 +4,147 @@ on:
     branches:
       - main
     paths:
+      - ".github/workflows/go.yml"
+      - ".golangci.yaml"
       - "**.go"
+      - "flake.lock"
+      - "flake.nix"
       - "go.mod"
+      - "go.sum"
   pull_request:
     branches:
       - main
     paths:
+      - ".github/workflows/go.yml"
+      - ".golangci.yaml"
       - "**.go"
+      - "flake.lock"
+      - "flake.nix"
       - "go.mod"
+      - "go.sum"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  pull-requests: read
+permissions: {}
+
 jobs:
   gofumpt:
     runs-on: ubuntu-26.04
     if: github.actor != 'renovate[bot]'
     name: gofumpt
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+      - name: install_nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Cachix
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+      - name: setup_cachix
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: purpleclay
           authToken: "${{ secrets.GH_CACHIX }}"
           skipPush: true
           useDaemon: false
 
-      - name: Format Check
-        run: nix develop -c gofumpt -l .
+      - name: run
+        run: nix develop -c gofumpt -d .
 
   golangci-lint:
     runs-on: ubuntu-26.04
     if: github.actor != 'renovate[bot]'
     name: golangci-lint
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+      - name: install_nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Cachix
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+      - name: setup_cachix
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: purpleclay
           authToken: "${{ secrets.GH_CACHIX }}"
           skipPush: true
           useDaemon: false
 
-      - name: Lint
+      - name: run
         run: nix develop -c golangci-lint run
 
   test:
     runs-on: ${{ matrix.os }}
-    name: test (${{ matrix.os }})
+    name: test_${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-24.04, macos-latest]
+        os: [ubuntu-24.04, macos-latest, windows-latest]
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+      - name: install_nix
+        if: runner.os != 'Windows'
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Cachix
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+      - name: setup_cachix
+        if: runner.os != 'Windows'
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: purpleclay
           authToken: "${{ secrets.GH_CACHIX }}"
           skipPush: true
           useDaemon: false
 
-      - name: Run tests
-        run: nix develop -c go test ./...
+      # nix does not run natively on windows
+      - name: setup_go
+        if: runner.os == 'Windows'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: run_tests
+        if: runner.os != 'Windows'
+        run: nix develop -c go test -race -shuffle=on ./...
+
+      - name: run_tests_windows
+        if: runner.os == 'Windows'
+        run: go test -race -shuffle=on ./...
 
   build:
     runs-on: ubuntu-26.04
     name: build
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+      - name: install_nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Cachix
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+      - name: setup_cachix
+        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: purpleclay
           authToken: "${{ secrets.GH_CACHIX }}"
           skipPush: true
           useDaemon: false
 
-      - name: Build
+      - name: go_build
         run: nix develop -c go build ./...

@@ -327,7 +327,7 @@ func Take(n int) Combinator[string] {
 		}
 		rest := s.Rest()
 		pos := 0
-		for i := 0; i < n; i++ {
+		for range n {
 			if pos >= len(rest) {
 				return s, "", CombinatorParseError{State: s, kind: "take"}
 			}

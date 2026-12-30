@@ -65,7 +65,7 @@ func TestSeparatedListZeroWidthTerminates(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "abc", rem)
 		require.Len(t, ext, 1)
-		assert.Equal(t, "", ext[0])
+		assert.Empty(t, ext[0])
 	})
 }
 
@@ -76,7 +76,7 @@ func TestSeparatedList0ZeroWidthTerminates(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "abc", rem)
 		require.Len(t, ext, 1)
-		assert.Equal(t, "", ext[0])
+		assert.Empty(t, ext[0])
 	})
 }
 

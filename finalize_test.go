@@ -1,7 +1,6 @@
 package chomp_test
 
 import (
-	"errors"
 	"runtime"
 	"strings"
 	"testing"
@@ -14,12 +13,7 @@ import (
 )
 
 func TestFinalizeDropsOriginalInput(t *testing.T) {
-	buf := make([]byte, 8*1024*1024)
-	for i := range buf {
-		buf[i] = 'x'
-	}
-	input := string(buf)
-	buf = nil
+	input := strings.Repeat("x", 8*1024*1024)
 
 	collected := make(chan struct{})
 	runtime.SetFinalizer(unsafe.StringData(input), func(*byte) {
@@ -28,8 +22,6 @@ func TestFinalizeDropsOriginalInput(t *testing.T) {
 
 	_, _, err := chomp.Tag("nomatch").Run(input)
 	require.Error(t, err)
-
-	input = "" // drop the only other reference to the backing array
 
 	for range 20 {
 		runtime.GC()
@@ -57,8 +49,8 @@ func TestFinalizeIsIdempotent(t *testing.T) {
 	assert.Equal(t, once.Error(), twice.Error())
 
 	var pe1, pe2 chomp.CombinatorParseError
-	require.True(t, errors.As(once, &pe1))
-	require.True(t, errors.As(twice, &pe2))
+	require.ErrorAs(t, once, &pe1)
+	require.ErrorAs(t, twice, &pe2)
 	assert.Equal(t, pe1, pe2, "applying Finalize twice must be a no-op")
 	assert.Equal(t, pe1.Snippet(), pe2.Snippet())
 }
@@ -71,16 +63,16 @@ func TestFinalizeAlternativesErrorDoesNotMutateRetainedCopy(t *testing.T) {
 	require.Error(t, rawErr)
 
 	var retained chomp.AlternativesError
-	require.True(t, errors.As(rawErr, &retained))
+	require.ErrorAs(t, rawErr, &retained)
 
 	var peBefore chomp.CombinatorParseError
-	require.True(t, errors.As(retained.Errs[0], &peBefore))
+	require.ErrorAs(t, retained.Errs[0], &peBefore)
 	require.Equal(t, "Knight", peBefore.State.Rest(), "sanity check: State starts live")
 
 	_ = chomp.Finalize(rawErr)
 
 	var peAfter chomp.CombinatorParseError
-	require.True(t, errors.As(retained.Errs[0], &peAfter))
+	require.ErrorAs(t, retained.Errs[0], &peAfter)
 	assert.Equal(t, "Knight", peAfter.State.Rest(),
 		"finalizing rawErr must not clear State in a separately retained copy's inner errors")
 }
@@ -94,12 +86,12 @@ func assertSnippetStableAcrossFinalize[T any](t *testing.T, input string, c chom
 	_, _, rawErr := c(chomp.NewState(input))
 	require.Error(t, rawErr)
 	var rawPE chomp.CombinatorParseError
-	require.True(t, errors.As(rawErr, &rawPE))
+	require.ErrorAs(t, rawErr, &rawPE)
 
 	_, _, runErr := c.Run(input)
 	require.Error(t, runErr)
 	var finalPE chomp.CombinatorParseError
-	require.True(t, errors.As(runErr, &finalPE))
+	require.ErrorAs(t, runErr, &finalPE)
 
 	assert.Equal(t, rawPE.Error(), finalPE.Error())
 	assert.Equal(t, rawPE.Snippet(), finalPE.Snippet())

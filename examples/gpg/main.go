@@ -73,7 +73,7 @@ func Parse(str string) (GpgPrivateKey, error) {
 	key.UserName = userExt.First
 	key.UserEmail = userExt.Second
 
-	if rem, key.SecretSubKey, err = secretKey(rem); err != nil {
+	if _, key.SecretSubKey, err = secretKey(rem); err != nil {
 		return key, err
 	}
 

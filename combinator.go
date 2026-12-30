@@ -58,7 +58,7 @@ func (c Combinator[T]) Run(input string) (string, T, error) { //nolint:ireturn /
 // long as the error lives. Errors outside this closed set are returned
 // unchanged. Applying Finalize more than once is a no-op.
 func Finalize(err error) error {
-	switch e := err.(type) {
+	switch e := err.(type) { //nolint:errorlint // rebuilds the chain one wrapper at a time, so each level is matched exactly
 	case CombinatorParseError:
 		return e.finalize()
 	case ParserError:
@@ -484,7 +484,7 @@ func newAlternativesError(errs []error, start int) AlternativesError {
 // position.
 func failureOffset(err error) int {
 	for err != nil {
-		switch e := err.(type) {
+		switch e := err.(type) { //nolint:errorlint // the loop unwraps the chain itself
 		case CombinatorParseError:
 			return e.Offset()
 		case AlternativesError:

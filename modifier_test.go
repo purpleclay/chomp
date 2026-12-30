@@ -53,7 +53,7 @@ func TestMapResMapperFails(t *testing.T) {
 
 	var numErr *strconv.NumError
 	require.ErrorAs(t, err, &numErr)
-	assert.ErrorIs(t, err, strconv.ErrRange)
+	require.ErrorIs(t, err, strconv.ErrRange)
 
 	var pe chomp.CombinatorParseError
 	require.ErrorAs(t, err, &pe)
@@ -68,7 +68,7 @@ func TestOpt(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "dark knight", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestOptNeverTrustsInnerRemOnFailure(t *testing.T) {
@@ -119,7 +119,7 @@ func TestOptNeverTrustsInnerRemOnFailure(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, "abc", rem)
-		assert.Equal(t, "", ext)
+		assert.Empty(t, ext)
 	})
 }
 

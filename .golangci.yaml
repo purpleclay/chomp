@@ -1,49 +1,101 @@
 version: "2"
+
 linters:
-  default: none
+  default: standard
   enable:
+    # correctness
+    - bodyclose
+    - durationcheck
+    - errchkjson
+    - errorlint
+    - exhaustive
+    - fatcontext
+    - makezero
+    - nilerr
+    - nilnesserr
+    - noctx
+    - recvcheck
+    - rowserrcheck
+    - spancheck
+    - sqlclosecheck
+    - wastedassign
+    # style / idioms
+    - canonicalheader
     - errname
+    - exptostd
     - forbidigo
     - godox
     - ireturn
-    - misspell
+    - modernize
     - musttag
+    - nolintlint
+    - perfsprint
+    - predeclared
     - revive
+    - sloglint
     - tagliatelle
+    - unconvert
+    - unparam
+    - usestdlibvars
+    # tests
+    - testifylint
     - thelper
-    - unused
+    - tparallel
+    - usetesting
+    # security
+    - gosec
   settings:
+    exhaustive:
+      default-signifies-exhaustive: true
     forbidigo:
       forbid:
-        - pattern: ioutil\.*
+        - pattern: ^print(ln)?$
+          msg: use a logger, not the builtin print functions
+        - pattern: ^ioutil\.
+          msg: io/ioutil is deprecated; use the io and os packages
+    gosec:
+      excludes:
+        - G104 # errcheck already reports unchecked errors
+        - G115 # integer conversion overflow: too many false positives on bit manipulation
+      config:
+        # World-readable is fine; world-writable is not.
+        G301: "0755"
+        G306: "0644"
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    sloglint:
+      static-msg: true
+      msg-style: lowercased
+      key-naming-case: snake
     tagliatelle:
       case:
+        use-field-name: false
         rules:
           json: snake
           toml: snake
           yaml: snake
-        use-field-name: false
+          mapstructure: snake
   exclusions:
     generated: lax
+    warn-unused: true
     presets:
       - comments
       - common-false-positives
-      - legacy
       - std-error-handling
     rules:
-      - linters:
-          - revive
-        text: "var-naming: func Eof should be EOF"
-    paths:
-      - third_party$
-      - builtin$
-      - examples$
+      - path: _test\.go
+        linters:
+          - gosec
+          - noctx
+          - unparam
 formatters:
   enable:
     - gofumpt
+  settings:
+    gofumpt:
+      extra:
+        group-params: true
+        clothe-returns: true
   exclusions:
     generated: lax
-    paths:
-      - third_party$
-      - builtin$
-      - examples$

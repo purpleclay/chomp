@@ -60,7 +60,7 @@ func TestCrlfRejectsBareLineEndings(t *testing.T) {
 
 			require.Error(t, err)
 			assert.Equal(t, tt.input, rem)
-			assert.Equal(t, "", ext)
+			assert.Empty(t, ext)
 		})
 	}
 }
@@ -112,7 +112,7 @@ func TestLineEndingRejectsBareCR(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, "\rHello", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestEol(t *testing.T) {

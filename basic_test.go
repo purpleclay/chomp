@@ -500,7 +500,7 @@ func TestTagNoCaseRejectsMalformedUTF8AsReplacementChar(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, "\xff", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestTagNoCaseMatchesGenuineReplacementChar(t *testing.T) {
@@ -520,7 +520,7 @@ func TestTagNoCaseRejectsMalformedTagAsReplacementChar(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, "�x", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestTake(t *testing.T) {
@@ -836,7 +836,7 @@ func TestEscapedTransformingNormal(t *testing.T) {
 	rem, ext, err := chomp.Escaped(chomp.Parentheses(), '\\', chomp.OneOf("n")).Run("(ab)(cd)")
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, "(ab)(cd)", ext)
 }
 
@@ -846,7 +846,7 @@ func TestEscapedTransformingEscapable(t *testing.T) {
 	rem, ext, err := chomp.Escaped(chomp.Tag("a"), '\\', chomp.Parentheses()).Run(`a\(x)a`)
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, `a\(x)a`, ext)
 }
 
@@ -856,7 +856,7 @@ func TestEscapedNeverStallsOnEmptyExt(t *testing.T) {
 	rem, ext, err := chomp.Escaped(consumesButEmptyExt, '\\', chomp.OneOf("n")).Run("abc")
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, "abc", ext)
 }
 
@@ -875,7 +875,7 @@ func TestEscapedTransformNeverStallsOnEmptyTransform(t *testing.T) {
 	rem, ext, err := chomp.EscapedTransform(chomp.While(chomp.IsLetter), '\\', consumesButEmptyExt).Run(`ab\xcd`)
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, "abcd", ext)
 }
 
@@ -983,7 +983,7 @@ func TestEmptyPatternBehaviour(t *testing.T) {
 			if tt.wantErr {
 				require.Error(t, err)
 				assert.Equal(t, tt.input, rem)
-				assert.Equal(t, "", ext)
+				assert.Empty(t, ext)
 				return
 			}
 
@@ -1024,6 +1024,6 @@ func TestIsNotEmptySequenceOnEmptyInputFails(t *testing.T) {
 	rem, ext, err := chomp.IsNot("").Run("")
 
 	require.Error(t, err)
-	assert.Equal(t, "", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, rem)
+	assert.Empty(t, ext)
 }

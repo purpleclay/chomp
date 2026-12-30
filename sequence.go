@@ -259,7 +259,7 @@ func First[T any](c ...Combinator[T]) Combinator[T] {
 // backtracking path, where this runs once per discarded alternative.
 func isCut(err error) bool {
 	for err != nil {
-		if _, ok := err.(CutError); ok {
+		if _, ok := err.(CutError); ok { //nolint:errorlint // the loop unwraps the chain itself, as errors.As would allocate
 			return true
 		}
 		err = errors.Unwrap(err)
@@ -470,7 +470,7 @@ func SeparatedList0[T, U any](c Combinator[T], sep Combinator[U]) Combinator[[]T
 		}
 		if err != nil {
 			// If first element fails, return empty (0 is allowed)
-			return s, []T{}, nil
+			return s, []T{}, nil //nolint:nilerr // zero matches are allowed
 		}
 
 		var ext []T
@@ -677,7 +677,7 @@ func FoldMany0[S, T any](c Combinator[T], init S, reducer func(S, T) S) Combinat
 			acc = reducer(acc, out)
 		}
 
-		return rem, acc, nil
+		return rem, acc, nil //nolint:nilerr // zero matches are allowed
 	}
 }
 
@@ -750,7 +750,7 @@ func ManyCount0[T any](c Combinator[T]) Combinator[int] {
 			count++
 		}
 
-		return rem, count, nil
+		return rem, count, nil //nolint:nilerr // zero matches are allowed
 	}
 }
 
@@ -862,7 +862,7 @@ func Consumed[T any](c Combinator[T]) Combinator[Tuple2[string, T]] {
 //
 //	chomp.Eof().Run("remaining")
 //	// ("remaining", "", error)
-func Eof() Combinator[string] {
+func Eof() Combinator[string] { //nolint:revive // renaming it would break the public API
 	return func(s State) (State, string, error) {
 		if s.Rest() == "" {
 			return s, "", nil
