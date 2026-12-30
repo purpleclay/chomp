@@ -169,10 +169,10 @@ func TestFirstAllAlternativesFail(t *testing.T) {
 	require.ErrorAs(t, err, &altErr)
 	require.Len(t, altErr.Errs, 3)
 
-	for i, tag := range []string{"Light", "Dark", "Bright"} {
+	for i, want := range []string{`"Light"`, `"Dark"`, `"Bright"`} {
 		var pe chomp.CombinatorParseError
 		require.ErrorAsf(t, altErr.Errs[i], &pe, "alternative %d", i)
-		assert.Equalf(t, `"`+tag+`"`, pe.Expected, "alternative %d", i)
+		assert.Equalf(t, want, pe.Expected, "alternative %d", i)
 	}
 
 	assert.Equal(t, altErr.Errs[0].Error(), err.Error(), "Error() must match the first alternative's message")
@@ -251,7 +251,7 @@ func TestFirstDeepestFailureKeepsEveryAlternative(t *testing.T) {
 	assert.Contains(t, altErr.Errs[2].Error(), `expected "5"`)
 
 	assert.Equal(t, []error{altErr.Errs[2], altErr.Errs[0], altErr.Errs[1]}, altErr.Unwrap())
-	assert.ErrorIs(t, err, errCustom)
+	require.ErrorIs(t, err, errCustom)
 	assert.Equal(t, altErr.Errs[2].Error(), err.Error())
 }
 
@@ -357,7 +357,7 @@ func TestSeparatedListSingleElement(t *testing.T) {
 	rem, ext, err := chomp.SeparatedList(chomp.Alpha(), chomp.Tag(",")).Run("apple")
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	require.Len(t, ext, 1)
 	assert.Equal(t, "apple", ext[0])
 }
@@ -376,7 +376,7 @@ func TestSeparatedList0(t *testing.T) {
 	rem, ext, err := chomp.SeparatedList0(chomp.Alpha(), chomp.Tag(",")).Run("apple,banana")
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	require.Len(t, ext, 2)
 	assert.Equal(t, "apple", ext[0])
 	assert.Equal(t, "banana", ext[1])
@@ -419,7 +419,7 @@ func TestManyTill0(t *testing.T) {
 	rem, ext, err := chomp.ManyTill0(chomp.AnyChar(), chomp.Tag("END")).Run("abEND")
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	require.Len(t, ext, 2)
 	assert.Equal(t, "a", ext[0])
 	assert.Equal(t, "b", ext[1])
@@ -431,7 +431,7 @@ func TestManyTill0EmptyBeforeTerminator(t *testing.T) {
 	rem, ext, err := chomp.ManyTill0(chomp.AnyChar(), chomp.Tag("END")).Run("END")
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Empty(t, ext)
 }
 
@@ -670,8 +670,8 @@ func TestEof(t *testing.T) {
 	rem, ext, err := chomp.Eof().Run("")
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, rem)
+	assert.Empty(t, ext)
 }
 
 func TestEofAfterParsing(t *testing.T) {
@@ -680,9 +680,9 @@ func TestEofAfterParsing(t *testing.T) {
 	rem, ext, err := chomp.Pair(chomp.Tag("Hello"), chomp.Eof()).Run("Hello")
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, "Hello", ext.First)
-	assert.Equal(t, "", ext.Second)
+	assert.Empty(t, ext.Second)
 }
 
 func TestAllConsuming(t *testing.T) {
@@ -710,7 +710,7 @@ func TestAllConsuming(t *testing.T) {
 			rem, ext, err := chomp.AllConsuming(chomp.Tag(tt.input)).Run(tt.input)
 
 			require.NoError(t, err)
-			assert.Equal(t, "", rem)
+			assert.Empty(t, rem)
 			assert.Equal(t, tt.ext, ext)
 		})
 	}
@@ -753,7 +753,7 @@ func TestRest(t *testing.T) {
 			rem, ext, err := chomp.Rest().Run(tt.input)
 
 			require.NoError(t, err)
-			assert.Equal(t, "", rem)
+			assert.Empty(t, rem)
 			assert.Equal(t, tt.ext, ext)
 		})
 	}
@@ -787,7 +787,7 @@ func TestCond(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, "Hello, World!", rem)
-		assert.Equal(t, "", ext)
+		assert.Empty(t, ext)
 	})
 }
 
@@ -1044,7 +1044,7 @@ func TestPeekNot(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Equal(t, tt.input, rem)
-			assert.Equal(t, "", ext)
+			assert.Empty(t, ext)
 		})
 	}
 }

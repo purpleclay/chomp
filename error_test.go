@@ -3,7 +3,6 @@ package chomp_test
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"strings"
 	"testing"
@@ -78,7 +77,7 @@ func TestCombinatorParseError_Snippet(t *testing.T) {
 		require.Error(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.True(t, errors.As(err, &pe))
+		require.ErrorAs(t, err, &pe)
 
 		want := "  |\n" +
 			"1 | version = 1.4.x\n" +
@@ -92,7 +91,7 @@ func TestCombinatorParseError_Snippet(t *testing.T) {
 		require.Error(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.True(t, errors.As(err, &pe))
+		require.ErrorAs(t, err, &pe)
 
 		want := "  |\n" +
 			"1 | Hello\n" +
@@ -106,7 +105,7 @@ func TestCombinatorParseError_Snippet(t *testing.T) {
 		require.Error(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.True(t, errors.As(err, &pe))
+		require.ErrorAs(t, err, &pe)
 
 		want := "  |\n" +
 			"1 | a\tb\tX\n" +
@@ -121,7 +120,7 @@ func TestCombinatorParseError_Snippet(t *testing.T) {
 		require.Error(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.True(t, errors.As(err, &pe))
+		require.ErrorAs(t, err, &pe)
 
 		wantLine := "1 | … " + strings.Repeat("x", 70) + "!"
 		wantCaret := "  | " + strings.Repeat(" ", 42) + `^ expected "Y"`
@@ -135,7 +134,7 @@ func TestCombinatorParseError_Snippet(t *testing.T) {
 		require.Error(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.True(t, errors.As(err, &pe))
+		require.ErrorAs(t, err, &pe)
 
 		assert.Equal(t, 18, pe.Offset(), "offset must be a byte offset")
 		line, col := pe.Position()
@@ -155,7 +154,7 @@ func TestCombinatorParseError_Snippet(t *testing.T) {
 		require.Error(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.True(t, errors.As(err, &pe))
+		require.ErrorAs(t, err, &pe)
 
 		assert.Equal(t, 12, pe.Offset())
 		line, col := pe.Position()
@@ -176,7 +175,7 @@ func TestCombinatorParseError_LogValue(t *testing.T) {
 		t.Parallel()
 		_, _, err := chomp.Digit().Run("abc")
 		var pe chomp.CombinatorParseError
-		require.True(t, errors.As(err, &pe))
+		require.ErrorAs(t, err, &pe)
 
 		v := pe.LogValue()
 		require.Equal(t, slog.KindGroup, v.Kind())
@@ -222,9 +221,9 @@ func TestCombinatorParseError_LogValue(t *testing.T) {
 
 		errField, ok := record["err"].(map[string]any)
 		require.True(t, ok, "err field must be a structured object, not a string")
-		assert.Equal(t, float64(0), errField["offset"])
-		assert.Equal(t, float64(1), errField["line"])
-		assert.Equal(t, float64(1), errField["column"])
+		assert.InDelta(t, 0, errField["offset"], 0)
+		assert.InDelta(t, 1, errField["line"], 0)
+		assert.InDelta(t, 1, errField["column"], 0)
 		assert.Equal(t, "digit", errField["expected"])
 	})
 }
@@ -235,10 +234,10 @@ func TestWrapperErrors_DelegateRendering(t *testing.T) {
 	// Pair wraps its inner failure in a ParserError.
 	_, _, pairErr := chomp.Pair(chomp.Tag("Hello, "), chomp.Tag("World")).Run("Hello, Mars")
 	var wrappedParserErr chomp.ParserError
-	require.True(t, errors.As(pairErr, &wrappedParserErr))
+	require.ErrorAs(t, pairErr, &wrappedParserErr)
 
 	var innerFromPair chomp.CombinatorParseError
-	require.True(t, errors.As(pairErr, &innerFromPair))
+	require.ErrorAs(t, pairErr, &innerFromPair)
 	assert.Equal(t, innerFromPair.Error(), wrappedParserErr.Error(),
 		"ParserError.Error() must equal its inner CombinatorParseError.Error()")
 	assert.Equal(t, innerFromPair.LogValue(), wrappedParserErr.LogValue())
@@ -246,20 +245,20 @@ func TestWrapperErrors_DelegateRendering(t *testing.T) {
 	// Repeat wraps its inner failure in a RangedParserError.
 	_, _, repeatErr := chomp.Repeat(chomp.Tag("ab"), 3).Run("abxy")
 	var wrappedRangedErr chomp.RangedParserError
-	require.True(t, errors.As(repeatErr, &wrappedRangedErr))
+	require.ErrorAs(t, repeatErr, &wrappedRangedErr)
 
 	var innerFromRepeat chomp.CombinatorParseError
-	require.True(t, errors.As(repeatErr, &innerFromRepeat))
+	require.ErrorAs(t, repeatErr, &innerFromRepeat)
 	assert.Equal(t, innerFromRepeat.Error(), wrappedRangedErr.Error())
 	assert.Equal(t, innerFromRepeat.LogValue(), wrappedRangedErr.LogValue())
 
 	// Cut wraps its inner failure in a CutError.
 	_, _, cutErr := chomp.Cut(chomp.Tag("Hello")).Run("World")
 	var wrappedCutErr chomp.CutError
-	require.True(t, errors.As(cutErr, &wrappedCutErr))
+	require.ErrorAs(t, cutErr, &wrappedCutErr)
 
 	var innerFromCut chomp.CombinatorParseError
-	require.True(t, errors.As(cutErr, &innerFromCut))
+	require.ErrorAs(t, cutErr, &innerFromCut)
 	assert.Equal(t, innerFromCut.Error(), wrappedCutErr.Error())
 	assert.Equal(t, innerFromCut.LogValue(), wrappedCutErr.LogValue())
 }
@@ -316,5 +315,5 @@ func TestIOutOfBoundsError(t *testing.T) {
 	assert.NotContains(t, err.Error(), "\n")
 
 	var pe chomp.CombinatorParseError
-	assert.False(t, errors.As(err, &pe), "I's out-of-bounds error must not be a CombinatorParseError")
+	assert.NotErrorAs(t, err, &pe, "I's out-of-bounds error must not be a CombinatorParseError")
 }

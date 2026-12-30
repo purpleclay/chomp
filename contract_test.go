@@ -1,7 +1,6 @@
 package chomp_test
 
 import (
-	"errors"
 	"strconv"
 	"testing"
 	"unicode"
@@ -44,7 +43,7 @@ func assertNegativeCountFailsGracefully[S any](t *testing.T, name, input string,
 	assert.NotContainsf(t, err.Error(), "\n", "%s: Error() must not contain a newline", name)
 
 	var pe chomp.CombinatorParseError
-	assert.Falsef(t, errors.As(err, &pe), "%s: negative count error must not be a CombinatorParseError", name)
+	assert.NotErrorAsf(t, err, &pe, "%s: negative count error must not be a CombinatorParseError", name)
 }
 
 // assertSuccessIsPrefix asserts rule 2 of the combinator contract: on

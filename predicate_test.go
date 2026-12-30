@@ -49,7 +49,7 @@ func TestAlpha0(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "123Hello", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestDigit(t *testing.T) {
@@ -93,7 +93,7 @@ func TestDigit0(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "abc123", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestAlphanumeric(t *testing.T) {
@@ -137,7 +137,7 @@ func TestAlphanumeric0(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "!Hello123", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestSpace(t *testing.T) {
@@ -157,7 +157,7 @@ func TestSpace0(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "Hello", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestMultispace(t *testing.T) {
@@ -177,7 +177,7 @@ func TestMultispace0(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "Hello", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestHexDigit(t *testing.T) {
@@ -197,7 +197,7 @@ func TestHexDigit0(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "xyz", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestOctalDigit(t *testing.T) {
@@ -217,7 +217,7 @@ func TestOctalDigit0(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "89", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestBinaryDigit(t *testing.T) {
@@ -237,7 +237,7 @@ func TestBinaryDigit0(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "234", rem)
-	assert.Equal(t, "", ext)
+	assert.Empty(t, ext)
 }
 
 func TestNewline(t *testing.T) {
@@ -522,7 +522,7 @@ func TestWhileNMMultiByteBoundary(t *testing.T) {
 	rem, ext, err := chomp.WhileNM(chomp.IsLetter, 1, 5).Run("héllo")
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, "héllo", ext)
 }
 
@@ -544,7 +544,7 @@ func TestWhileNotNMMultiByteBoundary(t *testing.T) {
 	rem, ext, err := chomp.WhileNotNM(chomp.IsDigit, 1, 5).Run("héllo")
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, "héllo", ext)
 }
 
@@ -563,7 +563,7 @@ func TestWhileNInvalidUTF8DoesNotPanic(t *testing.T) {
 	rem, ext, err := chomp.WhileN(matchAllPredicate{}, 1).Run(invalid)
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, invalid, ext)
 }
 
@@ -575,7 +575,7 @@ func TestWhileNMInvalidUTF8DoesNotPanic(t *testing.T) {
 	rem, ext, err := chomp.WhileNM(matchAllPredicate{}, 1, 10).Run(invalid)
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, invalid, ext)
 }
 
@@ -587,7 +587,7 @@ func TestWhileNotNInvalidUTF8DoesNotPanic(t *testing.T) {
 	rem, ext, err := chomp.WhileNotN(chomp.IsDigit, 1).Run(invalid)
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, invalid, ext)
 }
 
@@ -599,7 +599,7 @@ func TestWhileNotNMInvalidUTF8DoesNotPanic(t *testing.T) {
 	rem, ext, err := chomp.WhileNotNM(chomp.IsDigit, 1, 10).Run(invalid)
 
 	require.NoError(t, err)
-	assert.Equal(t, "", rem)
+	assert.Empty(t, rem)
 	assert.Equal(t, invalid, ext)
 }
 

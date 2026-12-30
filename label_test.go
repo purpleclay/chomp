@@ -1,7 +1,6 @@
 package chomp_test
 
 import (
-	"errors"
 	"log/slog"
 	"testing"
 
@@ -26,7 +25,7 @@ func TestLabel_SingleLabel(t *testing.T) {
 	require.Error(t, err)
 
 	var pe chomp.CombinatorParseError
-	require.True(t, errors.As(err, &pe))
+	require.ErrorAs(t, err, &pe)
 	assert.Equal(t, []string{"version"}, pe.Labels)
 	assert.Equal(t,
 		"chomp: parse error at line 1, column 1 (offset 0): expected digit while parsing version",
@@ -40,7 +39,7 @@ func TestLabel_NestedOutermostFirst(t *testing.T) {
 	require.Error(t, err)
 
 	var pe chomp.CombinatorParseError
-	require.True(t, errors.As(err, &pe))
+	require.ErrorAs(t, err, &pe)
 	assert.Equal(t, []string{"manifest", "version"}, pe.Labels)
 	assert.Equal(t,
 		"chomp: parse error at line 1, column 1 (offset 0): expected digit while parsing manifest > version",
@@ -55,13 +54,13 @@ func TestLabel_WrapsAlternativesError(t *testing.T) {
 	require.Error(t, err)
 
 	var altErr chomp.AlternativesError
-	require.True(t, errors.As(err, &altErr))
+	require.ErrorAs(t, err, &altErr)
 	require.Len(t, altErr.Errs, 2)
 
-	for i, tag := range []string{"true", "false"} {
+	for i, want := range []string{`"true"`, `"false"`} {
 		var pe chomp.CombinatorParseError
-		require.Truef(t, errors.As(altErr.Errs[i], &pe), "alternative %d", i)
-		assert.Equalf(t, `"`+tag+`"`, pe.Expected, "alternative %d", i)
+		require.ErrorAsf(t, altErr.Errs[i], &pe, "alternative %d", i)
+		assert.Equalf(t, want, pe.Expected, "alternative %d", i)
 		assert.Equalf(t, []string{"value"}, pe.Labels, "alternative %d", i)
 	}
 
@@ -94,7 +93,7 @@ func TestLabel_NameWithNewlineDoesNotBreakSingleLine(t *testing.T) {
 			assert.NotContains(t, err.Error(), "\r")
 
 			var pe chomp.CombinatorParseError
-			require.True(t, errors.As(err, &pe))
+			require.ErrorAs(t, err, &pe)
 			assert.Equal(t, []string{tt.want}, pe.Labels)
 			assert.Equal(t,
 				"chomp: parse error at line 1, column 1 (offset 0): expected digit while parsing "+tt.want,
@@ -110,7 +109,7 @@ func TestLabel_SnippetIncludesLabelChain(t *testing.T) {
 	require.Error(t, err)
 
 	var pe chomp.CombinatorParseError
-	require.True(t, errors.As(err, &pe))
+	require.ErrorAs(t, err, &pe)
 	assert.Equal(t,
 		"  |\n1 | abc\n  | ^ expected digit while parsing manifest > version",
 		pe.Snippet())
@@ -123,7 +122,7 @@ func TestLabel_LogValueContext(t *testing.T) {
 	require.Error(t, err)
 
 	var pe chomp.CombinatorParseError
-	require.True(t, errors.As(err, &pe))
+	require.ErrorAs(t, err, &pe)
 
 	attrs := map[string]slog.Value{}
 	for _, a := range pe.LogValue().Group() {
@@ -143,10 +142,10 @@ func TestLabel_UnwrapChainIntact(t *testing.T) {
 		require.Error(t, err)
 
 		var wrapped chomp.ParserError
-		require.True(t, errors.As(err, &wrapped))
+		require.ErrorAs(t, err, &wrapped)
 
 		var pe chomp.CombinatorParseError
-		require.True(t, errors.As(err, &pe))
+		require.ErrorAs(t, err, &pe)
 		assert.Equal(t, []string{"greeting"}, pe.Labels)
 	})
 
@@ -156,10 +155,10 @@ func TestLabel_UnwrapChainIntact(t *testing.T) {
 		require.Error(t, err)
 
 		var wrapped chomp.RangedParserError
-		require.True(t, errors.As(err, &wrapped))
+		require.ErrorAs(t, err, &wrapped)
 
 		var pe chomp.CombinatorParseError
-		require.True(t, errors.As(err, &pe))
+		require.ErrorAs(t, err, &pe)
 		assert.Equal(t, []string{"triple"}, pe.Labels)
 	})
 
@@ -169,10 +168,10 @@ func TestLabel_UnwrapChainIntact(t *testing.T) {
 		require.Error(t, err)
 
 		var wrapped chomp.CutError
-		require.True(t, errors.As(err, &wrapped))
+		require.ErrorAs(t, err, &wrapped)
 
 		var pe chomp.CombinatorParseError
-		require.True(t, errors.As(err, &pe))
+		require.ErrorAs(t, err, &pe)
 		assert.Equal(t, []string{"committed"}, pe.Labels)
 	})
 }
@@ -193,5 +192,5 @@ func TestLabel_NonCombinatorParseErrorUnaffected(t *testing.T) {
 		"Label must not alter an error with no CombinatorParseError to attach to")
 
 	var pe chomp.CombinatorParseError
-	assert.False(t, errors.As(labelledErr, &pe))
+	assert.NotErrorAs(t, labelledErr, &pe)
 }

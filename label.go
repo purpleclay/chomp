@@ -42,7 +42,7 @@ var labelReplacer = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
 // this closed set (e.g. [I]'s index-out-of-bounds error) are returned
 // unchanged, since they carry no position to attach a label to.
 func addLabel(err error, name string) error {
-	switch e := err.(type) {
+	switch e := err.(type) { //nolint:errorlint // rebuilds the chain one wrapper at a time, so each level is matched exactly
 	case CombinatorParseError:
 		e.Labels = append([]string{name}, e.Labels...)
 		return e

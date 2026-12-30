@@ -77,5 +77,5 @@ func (s State) lineInfo() (line, col int, text string) {
 // within the original input.
 func (s State) Position() (line, col int) {
 	line, col, _ = s.lineInfo()
-	return
+	return line, col
 }

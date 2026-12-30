@@ -27,6 +27,7 @@
         description = "Chomp parser combinator example: ${name}";
         homepage = "https://github.com/purpleclay/chomp";
         license = licenses.mit;
+        mainProgram = name;
       };
     };
 in

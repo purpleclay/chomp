@@ -51,7 +51,7 @@
             };
           };
         };
-        examples = pkgs.callPackage ./default.nix {};
+        examples = pkgs.callPackages ./default.nix {};
       in
         with pkgs; {
           packages =
@@ -73,6 +73,7 @@
                 go-overlay.packages.${system}.govendor
                 nil
                 typos
+                zizmor
               ]
               ++ pre-commit-check.enabledPackages;
           };
