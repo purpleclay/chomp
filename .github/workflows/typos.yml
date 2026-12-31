@@ -38,5 +38,5 @@ jobs:
           skipPush: true
           useDaemon: false
 
-      - name: run_typos
+      - name: run
         run: nix develop -c typos

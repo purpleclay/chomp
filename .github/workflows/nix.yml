@@ -50,12 +50,12 @@ jobs:
           skipPush: true
           useDaemon: false
 
-      - name: run_git_diff_example
+      - name: run_example (git_diff)
         run: |
           nix build .#git-diff
           ./result/bin/git-diff
 
-      - name: run_gpg_example
+      - name: run_example (gpg)
         run: |
           nix build .#gpg
           ./result/bin/gpg

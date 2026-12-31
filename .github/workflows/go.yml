@@ -11,6 +11,8 @@ on:
       - "flake.nix"
       - "go.mod"
       - "go.sum"
+      - "proptest/go.mod"
+      - "proptest/go.sum"
   pull_request:
     branches:
       - main
@@ -22,6 +24,8 @@ on:
       - "flake.nix"
       - "go.mod"
       - "go.sum"
+      - "proptest/go.mod"
+      - "proptest/go.sum"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -82,6 +86,10 @@ jobs:
       - name: run
         run: nix develop -c golangci-lint run
 
+      - name: lint_proptest
+        working-directory: proptest
+        run: nix develop -c golangci-lint run
+
   test:
     runs-on: ${{ matrix.os }}
     name: test_${{ matrix.os }}
@@ -116,13 +124,25 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: run_tests
+      - name: unit_tests
         if: runner.os != 'Windows'
         run: nix develop -c go test -race -shuffle=on ./...
 
-      - name: run_tests_windows
+      # rapid only tries 100 cases by default
+      - name: proptests
+        if: runner.os != 'Windows'
+        working-directory: proptest
+        run: nix develop -c go test -race -shuffle=on -rapid.checks=10000 ./...
+
+      - name: unit_tests (windows)
         if: runner.os == 'Windows'
         run: go test -race -shuffle=on ./...
+
+      # PowerShell splits the flag at the dot unless it is quoted
+      - name: proptests (windows)
+        if: runner.os == 'Windows'
+        working-directory: proptest
+        run: go test -race -shuffle=on "-rapid.checks=10000" ./...
 
   build:
     runs-on: ubuntu-26.04
