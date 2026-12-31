@@ -269,7 +269,7 @@ chomp.Terminated(chomp.Tag("Hello"), chomp.Tag(", ")).Run("Hello, World!")
 
 ### QuoteDouble
 
-Matches text surrounded by double quotes.
+Matches text up to the next double quote, even after a backslash. For JSON escapes, use [QuotedString](#quotedstring).
 
 ```go
 chomp.QuoteDouble().Run(`"Hello, World!"`)
@@ -277,9 +277,26 @@ chomp.QuoteDouble().Run(`"Hello, World!"`)
 // ext: "Hello, World!"
 ```
 
+### QuotedString
+
+Decodes a double-quoted string, including the empty string. The JSON escapes
+`\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t` and `\uXXXX` are recognised.
+Two escaped UTF-16 code units forming a surrogate pair yield a single rune.
+Unpaired surrogates are rejected. Unescaped bytes, including malformed UTF-8,
+are preserved except for control characters (U+0000 through U+001F).
+
+An invalid escape fails at its backslash, a raw control character at the
+character itself, and a missing closing quote at the end of the input.
+
+```go
+chomp.QuotedString().Run(`"a\"b" rest`)
+// rem: " rest"
+// ext: `a"b`
+```
+
 ### QuoteSingle
 
-Matches text surrounded by single quotes.
+Matches text up to the next single quote, even after a backslash. Escapes are ignored.
 
 ```go
 chomp.QuoteSingle().Run("'Hello, World!'")

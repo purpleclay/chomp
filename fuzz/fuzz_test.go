@@ -3,6 +3,7 @@
 package fuzz
 
 import (
+	"encoding/json"
 	"regexp"
 	"strconv"
 	"strings"
@@ -135,6 +136,7 @@ func FuzzInput(f *testing.F) {
 		"Parentheses":   chomp.Parentheses(),
 		"QuoteDouble":   chomp.QuoteDouble(),
 		"QuoteSingle":   chomp.QuoteSingle(),
+		"QuotedString":  chomp.QuotedString(),
 	}
 
 	f.Fuzz(func(t *testing.T, input string) {
@@ -355,5 +357,40 @@ func FuzzNumber(f *testing.F) {
 		assertNumber(t, "HexUint", input, hex, chomp.HexUint(), prefixed)
 		assertNumber(t, "OctUint", input, octal, chomp.OctUint(), prefixed)
 		assertNumber(t, "BinUint", input, binary, chomp.BinUint(), prefixed)
+	})
+}
+
+func FuzzQuotedString(f *testing.F) {
+	for _, body := range []string{"", `a\"b`, `\uD83D\ude00`, `\uDEAD`, `\q`, "\n", `" tail`} {
+		f.Add(body)
+	}
+
+	f.Fuzz(func(t *testing.T, body string) {
+		// JSON repairs malformed UTF-8 while chomp keeps the original bytes.
+		if !utf8.ValidString(body) {
+			return
+		}
+		input := `"` + body + `"`
+		dec := json.NewDecoder(strings.NewReader(input))
+		var want string
+		jsonErr := dec.Decode(&want)
+		rem, got, err := chomp.QuotedString().Run(input)
+		if err != nil && (got != "" || rem != input) {
+			t.Fatalf("failure consumed input: %q, %q", rem, got)
+		}
+		if jsonErr != nil {
+			if err == nil {
+				t.Fatalf("accepted invalid JSON: %v", jsonErr)
+			}
+			return
+		}
+
+		// A lone surrogate becomes U+FFFD in encoding/json but must fail here.
+		if err != nil && strings.ContainsRune(want, utf8.RuneError) {
+			return
+		}
+		if err != nil || got != want || rem != input[dec.InputOffset():] {
+			t.Fatalf("got (%q, %q, %v), want (%q, %q, nil)", rem, got, err, input[dec.InputOffset():], want)
+		}
 	})
 }
