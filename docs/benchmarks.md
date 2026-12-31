@@ -99,6 +99,19 @@ go test -bench=. -benchmem ./...
 
 `First/LastMatch` discards two failed alternatives (`the`, `quick`) before matching `fox`, each constructing its own `CombinatorParseError`. `First` keeps both errors until an alternative matches, in case it needs to report them.
 
+### Number Combinators
+
+| Benchmark           | ns/op | MB/s | B/op | allocs/op |
+| ------------------- | ----: | ---: | ---: | --------: |
+| Int                 | 30.02 | 1632 |    0 |         0 |
+| Uint                | 25.20 | 1905 |    0 |         0 |
+| Float/Whole         | 44.70 | 1074 |    0 |         0 |
+| Float/Decimal       | 55.15 |  889 |    0 |         0 |
+| Float/Exponent      | 67.71 |  783 |    0 |         0 |
+| PrefixedUint/Hex    | 33.74 | 1482 |    0 |         0 |
+| PrefixedUint/Octal  | 38.53 | 1324 |    0 |         0 |
+| PrefixedUint/Binary | 77.04 |  779 |    0 |         0 |
+
 ### Parser Combinators
 
 | Benchmark   |  ns/op |  MB/s | B/op | allocs/op |
