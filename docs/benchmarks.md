@@ -58,6 +58,8 @@ go test -bench=. -benchmem ./...
 | Pair/Unicode           |   9.18 | 6533 |    0 |         0 |
 | Delimited/Parentheses  |  12.84 | 1635 |    0 |         0 |
 | Delimited/Quotes       |  12.57 | 1670 |    0 |         0 |
+| QuotedString/Plain     |  22.15 | 2032 |    0 |         0 |
+| QuotedString/Escaped   |  78.94 |  494 |   56 |         3 |
 | SepPair                |  37.17 |  377 |    0 |         0 |
 | All/ThreeTags          |  68.36 |  629 |  112 |         3 |
 | All/FiveTags           | 106.50 |  404 |  240 |         4 |
