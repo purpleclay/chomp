@@ -1075,3 +1075,22 @@ func BenchmarkWhileScaling(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkQuotedString(b *testing.B) {
+	for _, tt := range []struct {
+		name, input string
+	}{
+		{"Plain", `"the quick brown fox jumps over the lazy dog"`},
+		{"Escaped", `"the \"quick\" brown fox\n\uD83D\uDE00"`},
+	} {
+		b.Run(tt.name, func(b *testing.B) {
+			parser := QuotedString()
+			b.ReportAllocs()
+			b.SetBytes(int64(len(tt.input)))
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				_, _, _ = parser.Run(tt.input)
+			}
+		})
+	}
+}

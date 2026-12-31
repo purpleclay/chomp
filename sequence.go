@@ -161,7 +161,8 @@ func Delimited[T, U, V any](left Combinator[T], str Combinator[U], right Combina
 }
 
 // QuoteDouble will match any text delimited (or surrounded) by a
-// pair of "double quotes".
+// pair of "double quotes". It stops at the first closing quote, ignoring
+// escapes. For JSON escapes, use [QuotedString].
 //
 //	chomp.QuoteDouble().Run(`"Hello, World!"`)
 //	// ("", "Hello, World!", nil)
@@ -172,7 +173,8 @@ func QuoteDouble() Combinator[string] {
 }
 
 // QuoteSingle will match any text delimited (or surrounded) by a
-// pair of 'single quotes'.
+// pair of 'single quotes'. It stops at the first closing quote, ignoring
+// escapes.
 //
 //	chomp.QuoteSingle().Run("'Hello, World!'")
 //	// ("", "Hello, World!", nil)

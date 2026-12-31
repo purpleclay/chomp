@@ -306,6 +306,10 @@ func TestContract_FailureNonConsuming(t *testing.T) {
 		t.Parallel()
 		assertFailureNonConsuming(t, "QuoteDouble", "no quotes", chomp.QuoteDouble().Run)
 	})
+	t.Run("QuotedString", func(t *testing.T) {
+		t.Parallel()
+		assertFailureNonConsuming(t, "QuotedString", "no quotes", chomp.QuotedString().Run)
+	})
 	t.Run("QuoteSingle", func(t *testing.T) {
 		t.Parallel()
 		assertFailureNonConsuming(t, "QuoteSingle", "no quotes", chomp.QuoteSingle().Run)
