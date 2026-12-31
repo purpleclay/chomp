@@ -358,16 +358,18 @@ func ManyN[T any](c Combinator[T], n int) Combinator[[]T] {
 //		chomp.Tag(`"`),
 //		chomp.Tag("Hello")).Run(`"Hello, World!"`)
 //	// (`, World!"`, "Hello", nil)
-func Preceded(pre, c Combinator[string]) Combinator[string] {
-	return func(s State) (State, string, error) {
+func Preceded[U, T any](pre Combinator[U], c Combinator[T]) Combinator[T] {
+	return func(s State) (State, T, error) {
+		var def T
+
 		rem, _, err := pre(s)
 		if err != nil {
-			return s, "", err
+			return s, def, err
 		}
 
 		rem, ext, err := c(rem)
 		if err != nil {
-			return s, "", err
+			return s, def, err
 		}
 
 		return rem, ext, nil
@@ -381,16 +383,18 @@ func Preceded(pre, c Combinator[string]) Combinator[string] {
 //		chomp.Tag("Hello"),
 //		chomp.Tag(", ")).Run("Hello, World!")
 //	// ("World!", "Hello", nil)
-func Terminated(c, suf Combinator[string]) Combinator[string] {
-	return func(s State) (State, string, error) {
+func Terminated[T, U any](c Combinator[T], suf Combinator[U]) Combinator[T] {
+	return func(s State) (State, T, error) {
+		var def T
+
 		rem, ext, err := c(s)
 		if err != nil {
-			return s, "", err
+			return s, def, err
 		}
 
 		rem, _, err = suf(rem)
 		if err != nil {
-			return s, "", err
+			return s, def, err
 		}
 
 		return rem, ext, nil
