@@ -3,6 +3,8 @@
 package fuzz
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
@@ -289,5 +291,69 @@ func FuzzTagNoCase(f *testing.F) {
 			t.Fatalf("TagNoCase(%q) on %q: got (%q, %q, %v), want (%q, %q, failed=%t)",
 				tag, input, rem, ext, err, wantRem, wantExt, wantFailed)
 		}
+	})
+}
+
+// assertNumber checks a number parser against strconv, and a regular expression
+// describing the longest text it should consume.
+func assertNumber[T comparable](
+	t *testing.T,
+	name, input string,
+	pattern *regexp.Regexp,
+	c chomp.Combinator[T],
+	parse func(string) (T, error),
+) {
+	t.Helper()
+
+	var want T
+	consumed := pattern.FindString(input)
+	failed := consumed == ""
+	if !failed {
+		var err error
+		if want, err = parse(consumed); err != nil {
+			var zero T
+			consumed, want, failed = "", zero, true
+		}
+	}
+
+	rem, ext, err := c.Run(input)
+	if (err != nil) != failed || rem != input[len(consumed):] || ext != want {
+		t.Fatalf("%s: got (%q, %v, %v), want (%q, %v, failed=%t): input=%q",
+			name, rem, ext, err, input[len(consumed):], want, failed, input)
+	}
+}
+
+func FuzzNumber(f *testing.F) {
+	for _, input := range inputs {
+		f.Add(input)
+	}
+	for _, input := range []string{
+		"-42px", "+7", "007", "- 1", "1_000", "-1.5e-3", ".5", "5.", "1e+", "1e999", "NaN", "Inf",
+		"9223372036854775808", "18446744073709551616",
+		"0xFF", "0XfF", "0x", "0o17", "0O8", "0b101", "0B2", "0x10000000000000000",
+	} {
+		f.Add(input)
+	}
+
+	// base 0 has strconv work out the base from the prefix
+	prefixed := func(s string) (uint64, error) { return strconv.ParseUint(s, 0, 64) }
+
+	integer := regexp.MustCompile(`^[+-]?[0-9]+`)
+	unsigned := regexp.MustCompile(`^[0-9]+`)
+	float := regexp.MustCompile(`^[+-]?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?`)
+	hex := regexp.MustCompile(`^0[xX][0-9a-fA-F]+`)
+	octal := regexp.MustCompile(`^0[oO][0-7]+`)
+	binary := regexp.MustCompile(`^0[bB][01]+`)
+
+	f.Fuzz(func(t *testing.T, input string) {
+		assertNumber(t, "Int", input, integer, chomp.Int(),
+			func(s string) (int64, error) { return strconv.ParseInt(s, 10, 64) })
+		assertNumber(t, "Uint", input, unsigned, chomp.Uint(),
+			func(s string) (uint64, error) { return strconv.ParseUint(s, 10, 64) })
+		assertNumber(t, "Float", input, float, chomp.Float(),
+			func(s string) (float64, error) { return strconv.ParseFloat(s, 64) })
+		assertNumber(t, "HexUint", input, hex, chomp.HexUint(), prefixed)
+		assertNumber(t, "OctUint", input, octal, chomp.OctUint(), prefixed)
+		assertNumber(t, "BinUint", input, binary, chomp.BinUint(), prefixed)
 	})
 }

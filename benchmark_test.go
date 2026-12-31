@@ -869,6 +869,97 @@ func BenchmarkCut(b *testing.B) {
 	}
 }
 
+func BenchmarkInt(b *testing.B) {
+	input := "-12345" + asciiSentence
+	parser := Int()
+
+	b.ReportAllocs()
+	b.SetBytes(int64(len(input)))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, _, _ = parser.Run(input)
+	}
+}
+
+func BenchmarkUint(b *testing.B) {
+	input := "12345" + asciiSentence
+	parser := Uint()
+
+	b.ReportAllocs()
+	b.SetBytes(int64(len(input)))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, _, _ = parser.Run(input)
+	}
+}
+
+func BenchmarkFloat(b *testing.B) {
+	tests := []struct {
+		name  string
+		input string
+	}{
+		{
+			name:  "Whole",
+			input: "12345" + asciiSentence,
+		},
+		{
+			name:  "Decimal",
+			input: "123.45" + asciiSentence,
+		},
+		{
+			name:  "Exponent",
+			input: "-1.2345e-3" + asciiSentence,
+		},
+	}
+
+	for _, tt := range tests {
+		b.Run(tt.name, func(b *testing.B) {
+			parser := Float()
+			b.ReportAllocs()
+			b.SetBytes(int64(len(tt.input)))
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				_, _, _ = parser.Run(tt.input)
+			}
+		})
+	}
+}
+
+func BenchmarkPrefixedUint(b *testing.B) {
+	tests := []struct {
+		name   string
+		parser Combinator[uint64]
+		input  string
+	}{
+		{
+			name:   "Hex",
+			parser: HexUint(),
+			input:  "0x3039 " + asciiSentence,
+		},
+		{
+			name:   "Octal",
+			parser: OctUint(),
+			input:  "0o30071 " + asciiSentence,
+		},
+		{
+			name:   "Binary",
+			parser: BinUint(),
+			input:  "0b11000000111001 " + asciiSentence,
+		},
+	}
+
+	for _, tt := range tests {
+		b.Run(tt.name, func(b *testing.B) {
+			b.ReportAllocs()
+			b.SetBytes(int64(len(tt.input)))
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				_, _, _ = tt.parser.Run(tt.input)
+			}
+		})
+	}
+}
+
 func BenchmarkCrlf(b *testing.B) {
 	input := "\r\n" + asciiSentence
 

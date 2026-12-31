@@ -16,6 +16,7 @@ chomp.Tag("Hello").Run("Hello, World!")
 - [Control Flow Combinators](#control-flow-combinators)
 - [Predicate Combinators](#predicate-combinators)
 - [Convenience Combinators](#convenience-combinators)
+- [Number Combinators](#number-combinators)
 - [Modifier Combinators](#modifier-combinators)
 - [Parsers](#parsers)
 - [Predicates](#predicates)
@@ -678,6 +679,48 @@ These are shorthand combinators built on predicates.
 | `AnyHexDigit()`     | `Satisfy(IsHexDigit.Match)`     | Single hexadecimal digit      |
 | `AnyOctalDigit()`   | `Satisfy(IsOctalDigit.Match)`   | Single octal digit            |
 | `AnyBinaryDigit()`  | `Satisfy(IsBinaryDigit.Match)`  | Single binary digit           |
+
+---
+
+## Number Combinators
+
+These match a number at the beginning of the input text and return it as a Go number, not text.
+
+| Combinator  | Output    | Matches                                                  |
+| ----------- | --------- | -------------------------------------------------------- |
+| `Int()`     | `int64`   | A whole number, with an optional `+` or `-`              |
+| `Uint()`    | `uint64`  | A whole number without a sign                            |
+| `Float()`   | `float64` | A number with an optional sign, decimal part or exponent |
+| `HexUint()` | `uint64`  | A hexadecimal number that starts with `0x` or `0X`       |
+| `OctUint()` | `uint64`  | An octal number that starts with `0o` or `0O`            |
+| `BinUint()` | `uint64`  | A binary number that starts with `0b` or `0B`            |
+
+```go
+chomp.Int().Run("-42px")
+// rem: "px"
+// ext: -42
+
+chomp.Float().Run("-1.5e-3px")
+// rem: "px"
+// ext: -0.0015
+
+chomp.HexUint().Run("0xFF")
+// rem: ""
+// ext: 255
+```
+
+- Only ASCII digits match. `Digit` also accepts other Unicode digits, such as `٤٢`, which `strconv` rejects.
+- Leading zeros are allowed, so `007` is `7`. JSON doesn't allow them, or a leading `+`, so a strict JSON parser needs its own check.
+- A decimal point needs a digit on both sides. `.5` fails, and `5.` gives `5` with `.` remaining.
+- An incomplete exponent is left unread, so `1e+` gives `1` with `e+` remaining.
+- `NaN`, `Inf` and underscores aren't supported. `1_000` gives `1` with `_000` remaining.
+
+A number too large for its type is an error at the start of the number:
+
+```go
+_, _, err := chomp.Int().Run("9223372036854775808")
+fmt.Println(errors.Is(err, strconv.ErrRange)) // true
+```
 
 ---
 

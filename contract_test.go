@@ -228,6 +228,32 @@ func TestContract_FailureNonConsuming(t *testing.T) {
 		assertFailureNonConsuming(t, "LineEnding", "Hello", chomp.LineEnding().Run)
 	})
 
+	// number.go
+	t.Run("Int", func(t *testing.T) {
+		t.Parallel()
+		assertFailureNonConsuming(t, "Int", "-x", chomp.Int().Run)
+	})
+	t.Run("Uint", func(t *testing.T) {
+		t.Parallel()
+		assertFailureNonConsuming(t, "Uint", "-1", chomp.Uint().Run)
+	})
+	t.Run("Float", func(t *testing.T) {
+		t.Parallel()
+		assertFailureNonConsuming(t, "Float", "-.5", chomp.Float().Run)
+	})
+	t.Run("HexUint", func(t *testing.T) {
+		t.Parallel()
+		assertFailureNonConsuming(t, "HexUint", "0xg", chomp.HexUint().Run)
+	})
+	t.Run("OctUint", func(t *testing.T) {
+		t.Parallel()
+		assertFailureNonConsuming(t, "OctUint", "0o8", chomp.OctUint().Run)
+	})
+	t.Run("BinUint", func(t *testing.T) {
+		t.Parallel()
+		assertFailureNonConsuming(t, "BinUint", "0b2", chomp.BinUint().Run)
+	})
+
 	// sequence.go
 	t.Run("Pair_FirstFails", func(t *testing.T) {
 		t.Parallel()
