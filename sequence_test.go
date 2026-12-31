@@ -3,6 +3,7 @@ package chomp_test
 import (
 	"errors"
 	"log/slog"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -328,6 +329,21 @@ func TestPreceded(t *testing.T) {
 	assert.Equal(t, "Hello", ext)
 }
 
+func TestPrecededTypedOutput(t *testing.T) {
+	t.Parallel()
+
+	version := chomp.Preceded(chomp.Many(chomp.Tag("v")), chomp.MapRes(chomp.Digit(), strconv.Atoi))
+
+	rem, ext, err := version.Run("v42!")
+	require.NoError(t, err)
+	assert.Equal(t, "!", rem)
+	assert.Equal(t, 42, ext)
+
+	for _, input := range []string{"42", "vx"} {
+		assertFailureNonConsuming(t, "Preceded", input, version.Run)
+	}
+}
+
 func TestTerminated(t *testing.T) {
 	t.Parallel()
 
@@ -336,6 +352,21 @@ func TestTerminated(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, " World", rem)
 	assert.Equal(t, "Hello", ext)
+}
+
+func TestTerminatedTypedOutput(t *testing.T) {
+	t.Parallel()
+
+	percent := chomp.Terminated(chomp.MapRes(chomp.Digit(), strconv.Atoi), chomp.Many(chomp.Tag("%")))
+
+	rem, ext, err := percent.Run("42%!")
+	require.NoError(t, err)
+	assert.Equal(t, "!", rem)
+	assert.Equal(t, 42, ext)
+
+	for _, input := range []string{"x%", "42"} {
+		assertFailureNonConsuming(t, "Terminated", input, percent.Run)
+	}
 }
 
 func TestSeparatedList(t *testing.T) {
