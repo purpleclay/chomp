@@ -76,7 +76,7 @@ go test -bench=. -benchmem ./...
 | Peek/Unicode |   12.63 |  4751 |     0 |         0 |
 | Flatten      |   92.21 |   466 |   128 |         4 |
 
-`Opt/NoMatch` and `Many/*` construct and discard at least one `CombinatorParseError` internally (the failed match `Opt` swallows, or the zero-width guard that stops a `Many` loop) - `CombinatorParseError` grew by one field (`Cause error`, for `MapRes`), which is why these rows carry 16 more bytes than before.
+`Opt/NoMatch` and `Many/*` construct and discard at least one `CombinatorParseError` internally: the failed match `Opt` swallows, or the zero-width guard that stops a `Many` loop.
 
 ### Control Flow Combinators
 
@@ -97,7 +97,7 @@ go test -bench=. -benchmem ./...
 | Cond/False        |   1.74 | 24703 |    0 |         0 |
 | Cut               |   5.15 |  8358 |    0 |         0 |
 
-`First/LastMatch` discards two failed alternatives (`the`, `quick`) before matching `fox`, each constructing its own `CombinatorParseError` - now also collected into an `AlternativesError` rather than discarded, which is why this row's allocations increased over the previous count.
+`First/LastMatch` discards two failed alternatives (`the`, `quick`) before matching `fox`, each constructing its own `CombinatorParseError`. `First` keeps both errors until an alternative matches, in case it needs to report them.
 
 ### Parser Combinators
 
