@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -58,22 +59,32 @@ func (c Combinator[T]) Run(input string) (string, T, error) { //nolint:ireturn /
 // long as the error lives. Errors outside this closed set are returned
 // unchanged. Applying Finalize more than once is a no-op.
 func Finalize(err error) error {
+	return mapParseErrors(err, CombinatorParseError.finalize)
+}
+
+// mapParseErrors applies fn to every [CombinatorParseError] reached by walking
+// down through this package's own wrapper error types (an [AlternativesError]
+// fans out to each attempted alternative's own error), rebuilding the same
+// chain/slice around the updated leaves so Unwrap and errors.As/errors.Is
+// behaviour is unaffected. Errors outside this closed set (e.g. [I]'s
+// index-out-of-bounds error) are returned unchanged.
+func mapParseErrors(err error, fn func(CombinatorParseError) CombinatorParseError) error {
 	switch e := err.(type) { //nolint:errorlint // rebuilds the chain one wrapper at a time, so each level is matched exactly
 	case CombinatorParseError:
-		return e.finalize()
+		return fn(e)
 	case ParserError:
-		e.Err = Finalize(e.Err)
+		e.Err = mapParseErrors(e.Err, fn)
 		return e
 	case RangedParserError:
-		e.Err = Finalize(e.Err)
+		e.Err = mapParseErrors(e.Err, fn)
 		return e
 	case CutError:
-		e.Err = Finalize(e.Err)
+		e.Err = mapParseErrors(e.Err, fn)
 		return e
 	case AlternativesError:
 		errs := make([]error, len(e.Errs))
 		for i := range e.Errs {
-			errs[i] = Finalize(e.Errs[i])
+			errs[i] = mapParseErrors(e.Errs[i], fn)
 		}
 		e.Errs = errs
 		return e
@@ -88,8 +99,8 @@ type CombinatorParseError struct {
 	// Expected describes, in human terms, what the combinator required to
 	// succeed. Empty when no single literal applies, in which case
 	// [CombinatorParseError.Error], [CombinatorParseError.Snippet] and
-	// [CombinatorParseError.LogValue] fall back to a description derived
-	// from Type.
+	// [CombinatorParseError.LogValue] report Cause, or a description derived
+	// from the combinator when there is no Cause.
 	Expected string
 
 	// State at the point of failure, capturing the absolute position
@@ -227,15 +238,34 @@ var typeFallback = map[string]string{
 	"many_count":        "further progress",
 }
 
+// newlineReplacer collapses newlines in caller-supplied text to a space, so it
+// can never break Error's single-line guarantee.
+var newlineReplacer = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
+
+// reportsCause returns whether Cause describes the failure, as opposed to a
+// phrase completing "expected ___".
+func (e CombinatorParseError) reportsCause() bool {
+	return e.Expected == "" && e.Cause != nil
+}
+
+// reason describes the failure on a single line: "expected ___", or Cause's
+// own message.
+func (e CombinatorParseError) reason() string {
+	if e.reportsCause() {
+		return newlineReplacer.Replace(e.Cause.Error())
+	}
+	return "expected " + e.expected()
+}
+
 // expected resolves the human phrase completing "expected ___": Expected
-// if set, then Cause's own message, otherwise a description derived from
-// kind.
+// if set, otherwise a description derived from kind.
 func (e CombinatorParseError) expected() string {
+	return newlineReplacer.Replace(e.expectedText())
+}
+
+func (e CombinatorParseError) expectedText() string {
 	if e.Expected != "" {
 		return e.Expected
-	}
-	if e.Cause != nil {
-		return e.Cause.Error()
 	}
 	if after, ok := strings.CutPrefix(e.kind, "is_"); ok {
 		return strings.ReplaceAll(after, "_", " ")
@@ -275,13 +305,14 @@ func (e CombinatorParseError) Position() (line, col int) {
 
 // Error returns a single-line, grep-stable string representation of the
 // current error: "chomp: parse error at line %d, column %d (offset %d):
-// expected %s". It never contains a newline. For a human-facing,
+// expected %s". A failure raised by [MapRes] reports Cause's own message in
+// place of "expected %s". It never contains a newline. For a human-facing,
 // caret-annotated view of the failure, see [CombinatorParseError.Snippet].
 func (e CombinatorParseError) Error() string {
 	s := e.snapshot()
 
-	return fmt.Sprintf("chomp: parse error at line %d, column %d (offset %d): expected %s%s",
-		s.line, s.col, s.offset, e.expected(), e.labelSuffix())
+	return fmt.Sprintf("chomp: parse error at line %d, column %d (offset %d): %s%s",
+		s.line, s.col, s.offset, e.reason(), e.labelSuffix())
 }
 
 // snippetMaxWidth is the line length, in runes, beyond which [Snippet]
@@ -321,14 +352,15 @@ func (e CombinatorParseError) Snippet() string {
 	var buf strings.Builder
 	fmt.Fprintf(&buf, "%s |\n", blank)
 	fmt.Fprintf(&buf, "%s | %s%s%s\n", gutter, s.prefix, s.content, s.suffix)
-	fmt.Fprintf(&buf, "%s | %s^ expected %s%s", blank, pad.String(), e.expected(), e.labelSuffix())
+	fmt.Fprintf(&buf, "%s | %s^ %s%s", blank, pad.String(), e.reason(), e.labelSuffix())
 
 	return buf.String()
 }
 
 // LogValue implements [slog.LogValuer], emitting offset/line/column/
 // expected (and context, once Labels is non-empty) as structured fields
-// instead of a string to be parsed.
+// instead of a string to be parsed. A failure raised by [MapRes] emits cause
+// in place of expected.
 func (e CombinatorParseError) LogValue() slog.Value {
 	s := e.snapshot()
 
@@ -336,7 +368,12 @@ func (e CombinatorParseError) LogValue() slog.Value {
 		slog.Int("offset", s.offset),
 		slog.Int("line", s.line),
 		slog.Int("column", s.col),
-		slog.String("expected", e.expected()),
+	}
+
+	if e.reportsCause() {
+		attrs = append(attrs, slog.String("cause", e.reason()))
+	} else {
+		attrs = append(attrs, slog.String("expected", e.expected()))
 	}
 
 	if len(e.Labels) > 0 {
@@ -449,10 +486,10 @@ func (e RangedParserError) LogValue() slog.Value {
 }
 
 // AlternativesError is returned by [First] when every alternative fails. It
-// reports the alternative that failed furthest into the input, or the first
-// one attempted if several failed at the same offset. Unwrap exposes every
-// alternative's own error via the multi-error form (the same shape
-// [errors.Join] uses) so errors.Is/errors.As can inspect any of them.
+// reports the alternative that failed furthest into the input. If several
+// failed at the same offset, it lists what each of them expected. Unwrap
+// exposes every alternative's own error via the multi-error form (the same
+// shape [errors.Join] uses) so errors.Is can inspect any of them.
 type AlternativesError struct {
 	// Errs contains each attempted alternative's own error, in the order
 	// [First] tried them. Never includes an alternative past a [CutError]:
@@ -495,19 +532,120 @@ func failureOffset(err error) int {
 	return 0
 }
 
-// Error renders the deepest alternative's own message. Unlike [errors.Join],
-// this stays single-line: joining every alternative's message would break
-// Error's single-line guarantee.
+// reported returns the deepest failure, expecting whatever any alternative
+// expected at that same offset. Labels the alternatives don't share are
+// dropped. It returns false if the deepest failure has to speak for itself, see
+// [deepestFailure].
+//
+// This is resolved when an error is inspected and not by [First], as most
+// failures are discarded by backtracking.
+func (e AlternativesError) reported() (CombinatorParseError, bool) {
+	deepest, ok := deepestFailure(e)
+	if !ok || deepest.reportsCause() {
+		return deepest, ok
+	}
+
+	expected := []string{deepest.expected()}
+	for _, failure := range failuresAt(e, deepest.Offset(), nil) {
+		if failure.reportsCause() {
+			continue
+		}
+		if text := failure.expected(); !slices.Contains(expected, text) {
+			expected = append(expected, text)
+		}
+		deepest.Labels = commonPrefix(deepest.Labels, failure.Labels)
+	}
+
+	if last := len(expected) - 1; last > 0 {
+		deepest.Expected = strings.Join(expected[:last], ", ") + " or " + expected[last]
+	}
+	return deepest, true
+}
+
+// deepestFailure returns the failure that err reports, or false if it has no
+// position, or a caller has wrapped it in an error with a message of its own.
+func deepestFailure(err error) (CombinatorParseError, bool) {
+	for err != nil {
+		switch e := err.(type) { //nolint:errorlint // the loop unwraps the chain itself
+		case CombinatorParseError:
+			return e, true
+		case AlternativesError:
+			if len(e.Errs) == 0 {
+				return CombinatorParseError{}, false
+			}
+			err = e.Errs[e.deepest]
+		case ParserError, RangedParserError, CutError:
+			err = errors.Unwrap(err)
+		default:
+			return CombinatorParseError{}, false
+		}
+	}
+	return CombinatorParseError{}, false
+}
+
+// failuresAt appends every failure beneath err that occurred at offset to
+// found, in the order they were attempted.
+func failuresAt(err error, offset int, found []CombinatorParseError) []CombinatorParseError {
+	for err != nil {
+		switch e := err.(type) { //nolint:errorlint // the loop unwraps the chain itself
+		case CombinatorParseError:
+			if e.Offset() == offset {
+				found = append(found, e)
+			}
+			return found
+		case AlternativesError:
+			if e.offset == offset {
+				for _, alt := range e.Errs {
+					found = failuresAt(alt, offset, found)
+				}
+			}
+			return found
+		}
+		err = errors.Unwrap(err)
+	}
+	return found
+}
+
+// commonPrefix returns the leading elements shared by a and b.
+func commonPrefix(a, b []string) []string {
+	n := 0
+	for n < len(a) && n < len(b) && a[n] == b[n] {
+		n++
+	}
+	return a[:n]
+}
+
+// Error renders the deepest failure, listing what every alternative that got
+// that far expected. Unlike [errors.Join], this stays single-line: joining
+// every alternative's message would break Error's single-line guarantee.
 func (e AlternativesError) Error() string {
 	if len(e.Errs) == 0 {
 		return "chomp: no alternatives matched"
 	}
+	if failure, ok := e.reported(); ok {
+		return failure.Error()
+	}
 	return e.Errs[e.deepest].Error()
 }
 
+// As lets errors.As find the same [CombinatorParseError] that Error renders.
+// Each alternative's own error is available from Errs.
+func (e AlternativesError) As(target any) bool {
+	pe, ok := target.(*CombinatorParseError)
+	if !ok {
+		return false
+	}
+
+	failure, ok := e.reported()
+	if ok {
+		*pe = failure
+	}
+	return ok
+}
+
 // Unwrap returns every attempted alternative's error, letting
-// errors.Is/errors.As reach any of them. The deepest comes first, so
-// errors.As finds the same error that Error renders.
+// errors.Is/errors.As reach any of them, deepest first. See
+// [AlternativesError.As] for how a [CombinatorParseError] is resolved.
 func (e AlternativesError) Unwrap() []error {
 	if e.deepest == 0 {
 		return e.Errs
@@ -519,11 +657,15 @@ func (e AlternativesError) Unwrap() []error {
 	return append(errs, e.Errs[e.deepest+1:]...)
 }
 
-// LogValue delegates to the deepest alternative's LogValue if it implements
-// [slog.LogValuer], otherwise falls back to its Error() string.
+// LogValue emits the same failure that Error renders. If that has no position,
+// or a caller has wrapped it, it delegates to the deepest alternative's LogValue
+// if it implements [slog.LogValuer], otherwise falls back to its Error() string.
 func (e AlternativesError) LogValue() slog.Value {
 	if len(e.Errs) == 0 {
 		return slog.StringValue(e.Error())
+	}
+	if failure, ok := e.reported(); ok {
+		return failure.LogValue()
 	}
 	if lv, ok := e.Errs[e.deepest].(slog.LogValuer); ok {
 		return lv.LogValue()

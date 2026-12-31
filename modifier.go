@@ -28,11 +28,10 @@ func Map[S, T any](c Combinator[T], mapper func(in T) S) Combinator[S] {
 // MapRes maps the result of a [Combinator] through a fallible function -
 // like [Map], but the mapper itself can fail. The mapper's error is
 // reachable via errors.Is/errors.As on the returned error (through
-// [CombinatorParseError.Cause]), with no chomp-specific vocabulary
-// required.
+// [CombinatorParseError.Cause]).
 //
 //	chomp.MapRes(chomp.Digit(), strconv.Atoi).Run("99999999999999999999")
-//	// ("", 0, error) - errors.Is(err, strconv.ErrRange) is true
+//	// ("99999999999999999999", 0, error) - errors.Is(err, strconv.ErrRange) is true
 func MapRes[S, T any](c Combinator[T], mapper func(in T) (S, error)) Combinator[S] {
 	return func(s State) (State, S, error) {
 		var mapped S
@@ -96,11 +95,14 @@ func S(c Combinator[string]) Combinator[[]string] {
 // [Combinator]. Combinators of differing return types can be successfully
 // chained together while using this conversion combinator.
 //
-//	chomp.I(chomp.SepPair(
+// The index is checked at runtime, and fails if it is out of range. To pick
+// results from a fixed sequence, use [Preceded], [Terminated], [Delimited] or
+// [SepPair] instead, which have no index to get wrong.
+//
+//	chomp.I(chomp.All(
 //		chomp.Tag("Hello"),
-//		chomp.Tag(", "),
-//		chomp.Tag("World")), 1).Run("Hello, World!")
-//	// ("!", "World", nil)
+//		chomp.Tag(", World")), 1).Run("Hello, World!")
+//	// ("!", ", World", nil)
 func I(c Combinator[[]string], i int) Combinator[string] {
 	return func(s State) (State, string, error) {
 		rem, ext, err := c(s)

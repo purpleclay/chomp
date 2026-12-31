@@ -3,7 +3,9 @@ package chomp_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -60,6 +62,63 @@ func TestCombinatorParseError_Error(t *testing.T) {
 		}
 		assert.NotContains(t, err.Error(), "\n")
 	})
+}
+
+func TestCombinatorParseError_Cause(t *testing.T) {
+	t.Parallel()
+
+	const want = `strconv.Atoi: parsing "99999999999999999999": value out of range while parsing port`
+
+	_, _, err := chomp.Label("port", chomp.MapRes(chomp.Digit(), strconv.Atoi)).Run("99999999999999999999")
+	assert.Equal(t, "chomp: parse error at line 1, column 1 (offset 0): "+want, err.Error())
+	require.ErrorIs(t, err, strconv.ErrRange)
+
+	var pe chomp.CombinatorParseError
+	require.ErrorAs(t, err, &pe)
+	assert.Equal(t, "  |\n1 | 99999999999999999999\n  | ^ "+want, pe.Snippet())
+
+	attrs := map[string]string{}
+	for _, a := range pe.LogValue().Group() {
+		attrs[a.Key] = a.Value.String()
+	}
+	assert.Equal(t, `strconv.Atoi: parsing "99999999999999999999": value out of range`, attrs["cause"])
+	assert.NotContains(t, attrs, "expected")
+}
+
+func TestCombinatorParseError_CallerTextStaysOnOneLine(t *testing.T) {
+	t.Parallel()
+
+	errLines := errors.New("one\ntwo\r\nthree\rfour")
+	never := func(rune) bool { return false }
+
+	tests := []struct {
+		name string
+		run  func(string) (string, string, error)
+		want string
+	}{
+		{
+			"MapRes",
+			chomp.MapRes(chomp.Digit(), func(string) (string, error) { return "", errLines }).Run,
+			"one two three four",
+		},
+		{"Named", chomp.While(chomp.Named("one\ntwo\r\nthree\rfour", never)).Run, "expected one two three four"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, _, err := tt.run("1")
+			require.Error(t, err)
+			assert.Equal(t, "chomp: parse error at line 1, column 1 (offset 0): "+tt.want, err.Error())
+
+			var pe chomp.CombinatorParseError
+			require.ErrorAs(t, err, &pe)
+			assert.Equal(t, "  |\n1 | 1\n  | ^ "+tt.want, pe.Snippet())
+			if pe.Cause != nil {
+				assert.Equal(t, errLines, pe.Cause, "Cause must keep the mapper's own error")
+			}
+		})
+	}
 }
 
 func TestCombinatorParseError_Snippet(t *testing.T) {

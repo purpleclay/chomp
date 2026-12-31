@@ -2,6 +2,8 @@ package chomp_test
 
 import (
 	"log/slog"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/purpleclay/chomp"
@@ -65,7 +67,7 @@ func TestLabel_WrapsAlternativesError(t *testing.T) {
 	}
 
 	assert.Equal(t,
-		`chomp: parse error at line 1, column 1 (offset 0): expected "true" while parsing value`,
+		`chomp: parse error at line 1, column 1 (offset 0): expected "true" or "false" while parsing value`,
 		err.Error())
 }
 
@@ -193,4 +195,59 @@ func TestLabel_NonCombinatorParseErrorUnaffected(t *testing.T) {
 
 	var pe chomp.CombinatorParseError
 	assert.NotErrorAs(t, labelledErr, &pe)
+}
+
+func TestExpect(t *testing.T) {
+	t.Parallel()
+
+	number := chomp.MapRes(chomp.Digit(), strconv.Atoi)
+	octet := chomp.Expect("a number from 0 to 255",
+		chomp.Verify(number, func(n int) bool { return n < 256 }))
+	keyword := chomp.Expect("a keyword", chomp.First(chomp.Tag("let"), chomp.Tag("const")))
+	pair := chomp.Expect("a pair", chomp.Recognize(chomp.Pair(chomp.Tag("a"), chomp.Tag("b"))))
+
+	tests := []struct {
+		name  string
+		run   func(string) (string, string, error)
+		input string
+		want  string
+	}{
+		{"Verify", discard(octet).Run, "300", "offset 0): expected a number from 0 to 255"},
+		{"InnerParser", discard(octet).Run, "abc", "offset 0): expected a number from 0 to 255"},
+		{"Cause", discard(octet).Run, "99999999999999999999", "offset 0): expected a number from 0 to 255"},
+		{"PastStartOfInput", chomp.Preceded(chomp.Tag("ip="), discard(octet)).Run, "ip=300", "offset 3): expected a number from 0 to 255"},
+		{"First", keyword.Run, "fn", "offset 0): expected a keyword"},
+		{"WithinFirst", chomp.First(keyword, discard(octet)).Run, "fn", "offset 0): expected a keyword or a number from 0 to 255"},
+		{"DeeperFailureIsKept", pair.Run, "ax", `offset 1): expected "b"`},
+		{"OutermostWins", chomp.Expect("anything", keyword).Run, "fn", "offset 0): expected anything"},
+		{"Cut", chomp.Expect("a keyword", chomp.Cut(chomp.Tag("let"))).Run, "fn", "offset 0): expected a keyword"},
+		{"Label", chomp.Label("host", discard(octet)).Run, "x", "offset 0): expected a number from 0 to 255 while parsing host"},
+		{"Newline", chomp.Expect("a\nb\r\nc", chomp.Tag("let")).Run, "fn", "offset 0): expected a b c"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, _, err := tt.run(tt.input)
+			require.Error(t, err)
+			_, got, _ := strings.Cut(err.Error(), "(")
+			assert.Equal(t, tt.want, got)
+		})
+	}
+
+	t.Run("Success", func(t *testing.T) {
+		t.Parallel()
+
+		rem, ext, err := octet.Run("255!")
+		require.NoError(t, err)
+		assert.Equal(t, "!", rem)
+		assert.Equal(t, 255, ext)
+	})
+
+	t.Run("CauseIsStillReachable", func(t *testing.T) {
+		t.Parallel()
+
+		_, _, err := octet.Run("99999999999999999999")
+		require.ErrorIs(t, err, strconv.ErrRange)
+	})
 }

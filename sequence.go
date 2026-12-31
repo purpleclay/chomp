@@ -221,7 +221,8 @@ func BracketAngled() Combinator[string] {
 // most to least likely to match.
 //
 // If every alternative fails, the returned [AlternativesError] reports the one
-// that got furthest into the input.
+// that got furthest into the input, or lists what each expected if several
+// failed at the same offset.
 //
 // If a [CutError] is encountered during parsing, backtracking stops immediately
 // and the error is propagated. This allows [Cut] to commit to a parsing path.
@@ -787,7 +788,8 @@ func LengthCount[T any](length Combinator[int], c Combinator[T]) Combinator[[]T]
 
 // Verify validates the parsed result against a predicate function without
 // modifying the output. If the predicate returns false, the combinator fails.
-// Useful for semantic validation of parsed data.
+// Useful for semantic validation of parsed data. Wrap it in [Expect] to say
+// what a valid value looks like when it fails.
 //
 //	chomp.Verify(chomp.Alpha(), func(s string) bool {
 //	    return len(s) >= 3
@@ -815,8 +817,8 @@ func Verify[T any](c Combinator[T], predicate func(T) bool) Combinator[T] {
 	}
 }
 
-// Recognize returns the consumed input as the output, regardless of the
-// inner parser's result. Useful for capturing complex patterns as text.
+// Recognize returns the text the inner parser consumed, in place of its
+// output. Useful for capturing complex patterns as text.
 //
 //	chomp.Recognize(chomp.SepPair(
 //	    chomp.Alpha(),
@@ -990,9 +992,8 @@ func (e CutError) LogValue() slog.Value {
 	return slog.StringValue(e.Error())
 }
 
-// Cut converts recoverable parsing errors into fatal failures, preventing
-// backtracking past decision points. Improves error messaging by committing
-// to a parsing path once the cut point is reached.
+// Cut makes a failure fatal, so the parser reports it and doesn't try anything
+// else.
 //
 // Any combinator that would normally recover from a failure, such as [First],
 // [Opt] or [Many], returns the [CutError] instead. Place Cut after the input

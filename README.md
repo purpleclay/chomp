@@ -10,16 +10,16 @@ A parser combinator library for Go that makes parsing text intuitive and maintai
 
 ## Why Chomp?
 
-Parser combinators offer significant advantages over regular expressions:
+How `chomp` compares with regular expressions:
 
 | | Chomp | Regex |
 |---|-------|-------|
 | **Readability** | Reads like grammar rules | Often "write-only" patterns |
 | **Composability** | Build complex parsers from simple, reusable pieces | Monolithic patterns that resist reuse |
-| **Error Messages** | Clear context on what failed and where | Generic "no match" or cryptic positions |
+| **Error Messages** | [Clear context](#clear-errors) on what failed and where | Generic "no match" or cryptic positions |
 | **Maintainability** | Easy to modify and extend | Small changes can break everything |
-| **Nested Structures** | Natural support for recursion | Struggles or impossible |
-| **Type Safety** | Compile-time guarantees | Runtime string manipulation |
+| **Nested Structures** | [Recursive parsers](example_test.go) are plain functions | Struggles or impossible |
+| **Type Safety** | Output types are checked at compile time | Runtime string manipulation |
 
 ## Installation
 
@@ -29,7 +29,7 @@ go get github.com/purpleclay/chomp
 
 ## How It Works
 
-At the heart of `chomp` is the **combinator** - a function that attempts to parse a [State](https://pkg.go.dev/github.com/purpleclay/chomp#State) (the original input plus a cursor) and returns a tuple `(rem, ext, err)`. `Run` is the string-in/string-out entry point for a top-level parse:
+A **combinator** is a function that parses a [State](https://pkg.go.dev/github.com/purpleclay/chomp#State) (the original input plus a cursor) and returns a tuple `(rem, ext, err)`. `Run` is the string-in/string-out entry point for a top-level parse:
 
 ```
                        input
@@ -55,7 +55,7 @@ rem, ext, _ := chomp.Tag("Hello").Run("Hello, World!")
 // rem: ", World!"
 ```
 
-Combinators can be composed together to build sophisticated parsers:
+Combine them to build larger parsers:
 
 ```go
 // Parse a key-value pair like "name=alice"
@@ -72,6 +72,28 @@ rem, kv, _ := KeyValue().Run("name=alice&age=30")
 // rem: "&age=30"
 ```
 
+## Clear Errors
+
+An error says what was expected and where. Use `Label` to name the parts of your grammar, and `Snippet` to show the failure in context:
+
+```go
+version := chomp.Label("version", chomp.SepPair(chomp.Digit(), chomp.Tag("."), chomp.Digit()))
+
+_, _, err := chomp.Preceded(chomp.Tag("version = "), version).Run("version = 1.x")
+fmt.Println(err)
+// chomp: parse error at line 1, column 13 (offset 12): expected digit while parsing version
+
+var pe chomp.CombinatorParseError
+if errors.As(err, &pe) {
+    fmt.Println(pe.Snippet())
+}
+//   |
+// 1 | version = 1.x
+//   |             ^ expected digit while parsing version
+```
+
+Errors raised by `chomp` are always a single line, so they're safe to log. See [Error Reporting](docs/combinators.md#error-reporting) for structured logging and custom messages.
+
 ## The Combinator Contract
 
 Every combinator honours a single documented contract, so combinators compose predictably regardless of who wrote them:
@@ -84,10 +106,11 @@ If you write your own combinators, follow the same rules — `First`, `Opt`, and
 
 ## Examples
 
-Real-world parser examples:
+Example parsers:
 
 - [GPG Private Key Parser](examples/gpg/main.go) - Parse GPG key metadata
 - [Git Diff Parser](examples/git-diff/main.go) - Parse unified diff output
+- [Nested List Parser](example_test.go) - Parse lists within lists using recursion
 
 ## Documentation
 

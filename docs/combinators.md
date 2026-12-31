@@ -1,6 +1,6 @@
 # Combinator Reference
 
-A comprehensive reference of all combinators provided by `chomp`.
+Every combinator in `chomp`, grouped by what it does.
 
 Every combinator has the shape `func(chomp.State) (chomp.State, T, error)` - `State` threads the original input plus a cursor, so any point in a parse can recover its absolute byte position. `Run(input string)` is the string-in/string-out entry point used throughout this reference:
 
@@ -188,7 +188,7 @@ chomp.All(chomp.Tag("Hello"), chomp.Until("W"), chomp.Tag("World!")).Run("Hello,
 
 ### First
 
-Tries each combinator in order, returning the first successful match. If every alternative fails, the returned error is a `chomp.AlternativesError` holding each alternative's own error in `Errs`, in the order attempted. `Error()`, `LogValue()` and `errors.As` report the alternative that got furthest into the input, or the first one attempted if several failed at the same offset.
+Tries each combinator in order, returning the first successful match. If every alternative fails, the returned error is a `chomp.AlternativesError` holding each alternative's own error in `Errs`, in the order attempted. `Error()`, `LogValue()` and `errors.As` report the alternative that got furthest into the input. If several failed at the same offset, the message lists what each one expected. If the first of those was wrapped by your own combinator, for example with `fmt.Errorf("invalid header: %w", err)`, its message is reported on its own and unchanged.
 
 ```go
 chomp.First(chomp.Tag("Good Morning"), chomp.Tag("Hello")).Run("Hello, World!")
@@ -421,7 +421,7 @@ chomp.LengthCount(
 
 ### Verify
 
-Validates the parsed result against a predicate function without modifying the output. If the predicate returns false, the combinator fails.
+Validates the parsed result against a predicate function without modifying the output. If the predicate returns false, the combinator fails. Wrap it in [`Expect`](#expect) to say what a valid value looks like.
 
 ```go
 chomp.Verify(chomp.Alpha(), func(s string) bool {
@@ -433,7 +433,7 @@ chomp.Verify(chomp.Alpha(), func(s string) bool {
 
 ### Recognize
 
-Returns the consumed input as the output, regardless of the inner parser's result. Useful for capturing complex patterns as text.
+Returns the text the inner parser consumed, in place of its output. Useful for capturing complex patterns as text.
 
 ```go
 chomp.Recognize(chomp.SepPair(chomp.Alpha(), chomp.Tag(", "), chomp.Alpha())).Run("Hello, World!")
@@ -525,7 +525,7 @@ chomp.Cond(false, chomp.Tag("Hello")).Run("Hello, World!")
 
 ### Cut
 
-Converts recoverable parsing errors into fatal failures, preventing backtracking past decision points. Improves error messaging by committing to a parsing path. Any combinator that would normally recover from a failure, such as `First`, `Opt` or `Many`, returns the `CutError` instead.
+Makes a failure fatal, so the parser reports it and doesn't try anything else. Any combinator that would normally recover from a failure, such as `First`, `Opt` or `Many`, returns the `CutError` instead.
 
 Place `Cut` after the input that commits to a path. `Many(Cut(c))` fails as soon as `c` stops matching, rather than returning the matches it already has.
 
@@ -538,6 +538,22 @@ chomp.First(
         chomp.Cut(chomp.Tag("(")))),
     chomp.Tag("if x")).Run("if x")
 // error: CutError (no backtracking to "if x")
+```
+
+Without `Cut`, a malformed item in a list ends the list early, and the error points at whatever follows. Placing `Cut` around the value reports the item itself:
+
+```go
+list := func(value chomp.Combinator[string]) error {
+    pair := chomp.SepPair(chomp.Alpha(), chomp.Tag("="), value)
+    _, _, err := chomp.AllConsuming(chomp.SeparatedList(pair, chomp.Tag(","))).Run("a=1,b=x")
+    return err
+}
+
+fmt.Println(list(chomp.Digit()))
+// chomp: parse error at line 1, column 4 (offset 3): expected end of input
+
+fmt.Println(list(chomp.Cut(chomp.Digit())))
+// chomp: parse error at line 1, column 7 (offset 6): expected digit
 ```
 
 ### PeekNot
@@ -682,7 +698,7 @@ chomp.Map(chomp.While(chomp.IsDigit), func(in string) int {
 
 ### MapRes
 
-Transforms the result of a combinator through a fallible function - like `Map`, but the mapper can fail. The mapper's error is reachable via `errors.Is`/`errors.As` on the returned error, with no chomp-specific vocabulary required.
+Transforms the result of a combinator through a fallible function - like `Map`, but the mapper can fail. The mapper's error is reachable via `errors.Is`/`errors.As` on the returned error.
 
 ```go
 chomp.MapRes(chomp.Digit(), strconv.Atoi).Run("99999999999999999999")
@@ -703,7 +719,7 @@ chomp.S(chomp.Until(",")).Run("Hello, World!")
 
 ### I
 
-Extracts a single string from a slice result at index `i`.
+Extracts a single string from a slice result at index `i`. The index is checked at runtime, and fails if it is out of range. To pick results from a fixed sequence, use [`Preceded`](#preceded), [`Terminated`](#terminated), [`Delimited`](#delimited) or [`SepPair`](#seppair) instead, which have no index to get wrong.
 
 ```go
 chomp.I(chomp.All(chomp.Tag("Hello"), chomp.Tag(", World")), 1).Run("Hello, World!")
@@ -826,7 +842,7 @@ Predicates are used with `While`, `WhileN`, `WhileNM`, `WhileNot`, `WhileNotN`, 
 
 ## Error Reporting
 
-Every combinator failure is a `chomp.CombinatorParseError`, reachable via `errors.As` through any wrapping error. Rendering is layered:
+When the input doesn't match, the failure is a `chomp.CombinatorParseError`, reachable via `errors.As` through any wrapping error. Mistakes in the grammar itself, such as an out-of-range index passed to `I` or a negative count passed to `Repeat`, have no position in the input and return a plain error. Rendering is layered:
 
 - **`Error()`** - a single line, safe for any log pipeline (`\n`-delimited collectors treat a newline as a record boundary):
 
@@ -863,12 +879,12 @@ logger.Error("failed to parse manifest", "err", err)
 
 `pe.Offset()` and `pe.Position()` give the byte offset and 1-based, rune-aware line/column directly, and work whether or not the error has escaped `Run` - reading `pe.State` directly only works before that point. An error returned by `Run` (or passed through `chomp.Finalize`) no longer references the original input at all, so holding onto it doesn't pin the whole input in memory, however large.
 
-None of these wrapper types expose a string field to classify a failure by - every distinction is either a Go type (`errors.As`) or a value reachable through `Unwrap`:
+To tell failures apart, use `errors.As` for the type or `errors.Is` for a wrapped error:
 
 - **`chomp.ParserError`**, **`chomp.RangedParserError`** - internal wrappers most combinators add; `errors.As` still reaches the underlying `chomp.CombinatorParseError` straight through them.
 - **`chomp.CutError`** - returned once `Cut` has committed to a parsing path; `errors.As(err, &chomp.CutError{})` distinguishes a fatal failure from a recoverable one.
-- **`chomp.AlternativesError`** - returned by `First` when every alternative fails; `Unwrap() []error` (the same multi-error form `errors.Join` uses) lets `errors.Is`/`errors.As` inspect any attempted alternative, starting with the deepest failure, which is the one `Error()` renders.
-- **`chomp.CombinatorParseError.Cause`** - set by `MapRes` to the mapper's own error; reachable via `errors.Is`/`errors.As` through `Unwrap`, so a caller can branch on a stdlib sentinel with no chomp-specific vocabulary at all.
+- **`chomp.AlternativesError`** - returned by `First` when every alternative fails. It reports the alternative that got furthest into the input, and lists what each one expected if several stopped at the same offset, such as `expected "let", "const" or "var"`. `errors.As` finds that same failure, `errors.Is` checks every alternative, and `Errs` holds each alternative's own error.
+- **`chomp.CombinatorParseError.Cause`** - set by `MapRes` to the mapper's own error; reachable via `errors.Is`/`errors.As` through `Unwrap`, so a caller can branch on a stdlib sentinel. `Error()` and `Snippet()` show its message in place of `expected ...`, and `LogValue()` emits it as `cause` in place of `expected`.
 
 Combining position, grammar context, and a stdlib sentinel in one grammar:
 
@@ -899,3 +915,23 @@ fmt.Println(err)
 ```
 
 `Snippet()` and `LogValue()`'s `context` field render the same chain.
+
+### Expect
+
+Sets what an error says was expected when a combinator fails at the start of its input. Use it where the built-in wording is too general, such as with `Verify` or `Satisfy`, or to give a group of alternatives one name. A failure further into the input keeps its own message.
+
+```go
+octet := chomp.Verify(
+    chomp.MapRes(chomp.Digit(), strconv.Atoi),
+    func(n int) bool { return n < 256 })
+
+_, _, err := octet.Run("300")
+fmt.Println(err)
+// chomp: parse error at line 1, column 1 (offset 0): expected a value satisfying the predicate
+
+_, _, err = chomp.Expect("a number from 0 to 255", octet).Run("300")
+fmt.Println(err)
+// chomp: parse error at line 1, column 1 (offset 0): expected a number from 0 to 255
+```
+
+`Label` says where in the grammar a failure happened, and `Expect` says what should have been there. They can be used together.

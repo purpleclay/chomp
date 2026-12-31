@@ -436,6 +436,10 @@ func TestContract_FailureNonConsuming(t *testing.T) {
 		t.Parallel()
 		assertFailureNonConsuming(t, "Label", "xyz", chomp.Label("greeting", chomp.Tag("Hello")).Run)
 	})
+	t.Run("Expect", func(t *testing.T) {
+		t.Parallel()
+		assertFailureNonConsuming(t, "Expect", "xyz", chomp.Expect("a greeting", chomp.Tag("Hello")).Run)
+	})
 }
 
 func TestContract_SuccessIsPrefix(t *testing.T) {
@@ -570,6 +574,10 @@ func TestContract_SuccessIsPrefix(t *testing.T) {
 	t.Run("Label", func(t *testing.T) {
 		t.Parallel()
 		assertSuccessIsPrefix(t, "Label", "Hello, World!", chomp.Label("greeting", chomp.Tag("Hello")).Run)
+	})
+	t.Run("Expect", func(t *testing.T) {
+		t.Parallel()
+		assertSuccessIsPrefix(t, "Expect", "Hello, World!", chomp.Expect("a greeting", chomp.Tag("Hello")).Run)
 	})
 }
 

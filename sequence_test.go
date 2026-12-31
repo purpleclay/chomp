@@ -2,6 +2,7 @@ package chomp_test
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -176,7 +177,9 @@ func TestFirstAllAlternativesFail(t *testing.T) {
 		assert.Equalf(t, want, pe.Expected, "alternative %d", i)
 	}
 
-	assert.Equal(t, altErr.Errs[0].Error(), err.Error(), "Error() must match the first alternative's message")
+	assert.Equal(t,
+		`chomp: parse error at line 1, column 1 (offset 0): expected "Light", "Dark" or "Bright"`,
+		err.Error())
 	assert.NotContains(t, err.Error(), "\n")
 }
 
@@ -206,8 +209,8 @@ func TestFirstReportsDeepestFailure(t *testing.T) {
 		{"DeepestAttemptedLast", chomp.First(latest, semver), "1.4.x", 4, "digit"},
 		{"DeepestInNestedFirst", chomp.First(latest, chomp.First(latest, semver)), "1.4.x", 4, "digit"},
 		{"DeepestBeneathLabel", chomp.First(latest, chomp.Label("version", semver)), "1.4.x", 4, "digit"},
-		{"TieKeepsFirstAttempted", chomp.First(chomp.Tag("let"), chomp.Tag("const")), "lex", 0, `"let"`},
-		{"TiePastStartOfInput", chomp.Preceded(chomp.Tag("> "), chomp.First(chomp.Tag("let"), chomp.Tag("const"))), "> lex", 2, `"let"`},
+		{"TieListsEveryAlternative", chomp.First(chomp.Tag("let"), chomp.Tag("const")), "lex", 0, `"let" or "const"`},
+		{"TiePastStartOfInput", chomp.Preceded(chomp.Tag("> "), chomp.First(chomp.Tag("let"), chomp.Tag("const"))), "> lex", 2, `"let" or "const"`},
 		{"Recursive", nested, "((42)", 5, `")"`},
 		{"RecursiveDeeplyNested", nested, strings.Repeat("(", depth) + "42", depth + 2, `")"`},
 	}
@@ -229,6 +232,118 @@ func TestFirstReportsDeepestFailure(t *testing.T) {
 				require.ErrorAs(t, err, &lv)
 				assert.Equal(t, pe.LogValue(), lv.LogValue())
 			}
+		})
+	}
+}
+
+type loggedError struct{}
+
+func (loggedError) Error() string        { return "custom" }
+func (loggedError) LogValue() slog.Value { return slog.StringValue("logged") }
+
+func TestFirstReportsFailureWithoutPosition(t *testing.T) {
+	t.Parallel()
+
+	custom := func(s chomp.State) (chomp.State, string, error) { return s, "", loggedError{} }
+
+	_, _, err := chomp.First(custom, chomp.Tag("let")).Run("fn")
+	assert.Equal(t, "custom", err.Error())
+
+	var lv slog.LogValuer
+	require.ErrorAs(t, err, &lv)
+	assert.Equal(t, "logged", lv.LogValue().String())
+}
+
+func TestFirstListsAlternativesTiedForDeepest(t *testing.T) {
+	t.Parallel()
+
+	let, constant, variable := chomp.Tag("let"), chomp.Tag("const"), chomp.Tag("var")
+	number := chomp.MapRes(chomp.Digit(), strconv.Atoi)
+	custom := func(s chomp.State) (chomp.State, string, error) { return s, "", errors.New("custom") }
+	const overflow = "99999999999999999999"
+
+	tests := []struct {
+		name   string
+		parser chomp.Combinator[string]
+		input  string
+		want   string
+	}{
+		{"Single", chomp.First(let), "fn", `expected "let"`},
+		{"Duplicates", chomp.First(let, constant, let), "fn", `expected "let" or "const"`},
+		{"OnlyDuplicates", chomp.First(let, let), "fn", `expected "let"`},
+		{"Nested", chomp.First(let, chomp.First(constant, variable)), "fn", `expected "let", "const" or "var"`},
+		{"ShallowerIsLeftOut", chomp.First(let, chomp.Preceded(constant, chomp.First(let, variable))), "constx", `expected "let" or "var"`},
+		{"WithoutLiteral", chomp.First(chomp.Digit(), chomp.Crlf()), "fn", "expected digit or crlf"},
+		{"SharedLabel", chomp.Label("keyword", chomp.First(let, constant)), "fn", `expected "let" or "const" while parsing keyword`},
+		{
+			"OnlySharedLabelsAreKept",
+			chomp.Label("statement", chomp.First(chomp.Label("binding", let), chomp.Label("constant", constant))),
+			"fn",
+			`expected "let" or "const" while parsing statement`,
+		},
+		{"WithoutPosition", chomp.First(let, custom, constant), "fn", `expected "let" or "const"`},
+		{"CauseIsNotListed", chomp.First(let, discard(number), constant), overflow, `expected "let" or "const"`},
+		{
+			"CauseIsReportedAlone",
+			chomp.First(discard(number), let),
+			overflow,
+			`strconv.Atoi: parsing "99999999999999999999": value out of range`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, _, rawErr := tt.parser(chomp.NewState(tt.input))
+			_, _, runErr := tt.parser.Run(tt.input)
+
+			for _, err := range []error{rawErr, runErr} {
+				_, got, _ := strings.Cut(err.Error(), "): ")
+				assert.Equal(t, tt.want, got)
+
+				var pe chomp.CombinatorParseError
+				require.ErrorAs(t, err, &pe)
+				assert.Equal(t, err.Error(), pe.Error(), "Error() must render the error errors.As reaches")
+				assert.Contains(t, pe.Snippet(), "^ "+tt.want)
+			}
+		})
+	}
+}
+
+func TestFirstKeepsContextAddedByCaller(t *testing.T) {
+	t.Parallel()
+
+	header := func(s chomp.State) (chomp.State, string, error) {
+		rem, out, err := chomp.First(chomp.Tag("a"), chomp.Tag("b"))(s)
+		if err != nil {
+			return s, "", fmt.Errorf("invalid header: %w", err)
+		}
+		return rem, out, nil
+	}
+	const want = `invalid header: chomp: parse error at line 1, column 1 (offset 0): expected "a" or "b"`
+
+	tests := []struct {
+		name string
+		c    chomp.Combinator[string]
+	}{
+		{name: "OnlyAlternative", c: chomp.First(header)},
+		{name: "Tied", c: chomp.First(header, chomp.Tag("c"))},
+		{name: "Nested", c: chomp.First(chomp.First(header))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, _, err := tt.c.Run("x")
+			require.EqualError(t, err, want)
+
+			lv, ok := err.(slog.LogValuer)
+			require.True(t, ok)
+			assert.Equal(t, want, lv.LogValue().String())
+
+			var pe chomp.CombinatorParseError
+			require.ErrorAs(t, err, &pe)
+			assert.Equal(t, want, "invalid header: "+pe.Error())
 		})
 	}
 }
