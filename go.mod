@@ -1,6 +1,6 @@
 module github.com/purpleclay/chomp
 
-go 1.22.12
+go 1.23.12
 
 require github.com/stretchr/testify v1.12.1
 
