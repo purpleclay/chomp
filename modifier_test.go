@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/purpleclay/chomp"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestMap(t *testing.T) {
@@ -28,9 +26,9 @@ func TestMap(t *testing.T) {
 		},
 	).Run("1,2")
 
-	require.NoError(t, err)
-	assert.Equal(t, 1, out.X)
-	assert.Equal(t, 2, out.Y)
+	requireNoError(t, err)
+	assertEqual(t, 1, out.X)
+	assertEqual(t, 2, out.Y)
 }
 
 func TestMapRes(t *testing.T) {
@@ -38,27 +36,27 @@ func TestMapRes(t *testing.T) {
 
 	rem, out, err := chomp.MapRes(chomp.Digit(), strconv.Atoi).Run("123abc")
 
-	require.NoError(t, err)
-	assert.Equal(t, "abc", rem)
-	assert.Equal(t, 123, out)
+	requireNoError(t, err)
+	assertEqual(t, "abc", rem)
+	assertEqual(t, 123, out)
 }
 
 func TestMapResMapperFails(t *testing.T) {
 	t.Parallel()
 
 	rem, out, err := chomp.MapRes(chomp.Digit(), strconv.Atoi).Run("99999999999999999999")
-	require.Error(t, err)
-	assert.Equal(t, "99999999999999999999", rem)
-	assert.Equal(t, 0, out, "failure must produce the zero value, not the mapper's partial result")
+	requireError(t, err)
+	assertEqual(t, "99999999999999999999", rem)
+	assertEqualf(t, 0, out, "failure must produce the zero value, not the mapper's partial result")
 
 	var numErr *strconv.NumError
-	require.ErrorAs(t, err, &numErr)
-	require.ErrorIs(t, err, strconv.ErrRange)
+	requireErrorAs(t, err, &numErr)
+	requireErrorIs(t, err, strconv.ErrRange)
 
 	var pe chomp.CombinatorParseError
-	require.ErrorAs(t, err, &pe)
-	assert.Equal(t, 0, pe.Offset())
-	assert.NotContains(t, err.Error(), "\n")
+	requireErrorAs(t, err, &pe)
+	assertEqual(t, 0, pe.Offset())
+	assertNotContains(t, err.Error(), "\n")
 }
 
 func TestOpt(t *testing.T) {
@@ -66,9 +64,9 @@ func TestOpt(t *testing.T) {
 
 	rem, ext, err := chomp.Opt(chomp.Tag("the")).Run("dark knight")
 
-	require.NoError(t, err)
-	assert.Equal(t, "dark knight", rem)
-	assert.Empty(t, ext)
+	requireNoError(t, err)
+	assertEqual(t, "dark knight", rem)
+	assertEqual(t, "", ext)
 }
 
 func TestOptNeverTrustsInnerRemOnFailure(t *testing.T) {
@@ -79,9 +77,9 @@ func TestOptNeverTrustsInnerRemOnFailure(t *testing.T) {
 
 		rem, ext, err := chomp.Opt(chomp.Pair(chomp.Tag("a"), chomp.Tag("b"))).Run("ac")
 
-		require.NoError(t, err)
-		assert.Equal(t, "ac", rem)
-		assert.Equal(t, chomp.Tuple2[string, string]{}, ext)
+		requireNoError(t, err)
+		assertEqual(t, "ac", rem)
+		assertEqual(t, chomp.Tuple2[string, string]{}, ext)
 	})
 
 	t.Run("SepPair", func(t *testing.T) {
@@ -89,9 +87,9 @@ func TestOptNeverTrustsInnerRemOnFailure(t *testing.T) {
 
 		rem, ext, err := chomp.Opt(chomp.SepPair(chomp.Tag("Hello"), chomp.Tag(", "), chomp.Tag("World"))).Run("HelloWorld")
 
-		require.NoError(t, err)
-		assert.Equal(t, "HelloWorld", rem)
-		assert.Equal(t, chomp.Tuple2[string, string]{}, ext)
+		requireNoError(t, err)
+		assertEqual(t, "HelloWorld", rem)
+		assertEqual(t, chomp.Tuple2[string, string]{}, ext)
 	})
 
 	t.Run("Many", func(t *testing.T) {
@@ -99,9 +97,9 @@ func TestOptNeverTrustsInnerRemOnFailure(t *testing.T) {
 
 		rem, ext, err := chomp.Opt(chomp.Many(chomp.Tag("a"))).Run("xyz")
 
-		require.NoError(t, err)
-		assert.Equal(t, "xyz", rem)
-		assert.Nil(t, ext)
+		requireNoError(t, err)
+		assertEqual(t, "xyz", rem)
+		assertEqual(t, []string(nil), ext)
 	})
 
 	t.Run("NonConformingInner", func(t *testing.T) {
@@ -117,9 +115,9 @@ func TestOptNeverTrustsInnerRemOnFailure(t *testing.T) {
 
 		rem, ext, err := chomp.Opt(nonConforming).Run("abc")
 
-		require.NoError(t, err)
-		assert.Equal(t, "abc", rem)
-		assert.Empty(t, ext)
+		requireNoError(t, err)
+		assertEqual(t, "abc", rem)
+		assertEqual(t, "", ext)
 	})
 }
 
@@ -128,10 +126,10 @@ func TestS(t *testing.T) {
 
 	rem, ext, err := chomp.S(chomp.Tag("hello")).Run("hello and good morning")
 
-	require.NoError(t, err)
-	assert.Equal(t, " and good morning", rem)
-	require.Len(t, ext, 1)
-	assert.Equal(t, "hello", ext[0])
+	requireNoError(t, err)
+	assertEqual(t, " and good morning", rem)
+	requireLen(t, ext, 1)
+	assertEqual(t, "hello", ext[0])
 }
 
 func TestI(t *testing.T) {
@@ -141,18 +139,18 @@ func TestI(t *testing.T) {
 		chomp.Repeat(chomp.Terminated(chomp.Until(" "), chomp.Tag(" ")), 3),
 		1).Run("hello and good morning")
 
-	require.NoError(t, err)
-	assert.Equal(t, "morning", rem)
-	assert.Equal(t, "and", ext)
+	requireNoError(t, err)
+	assertEqual(t, "morning", rem)
+	assertEqual(t, "and", ext)
 }
 
 func TestPeek(t *testing.T) {
 	t.Parallel()
 	rem, ext, err := chomp.Peek(chomp.Tag("Hello")).Run("Hello and Good Morning!")
 
-	require.NoError(t, err)
-	assert.Equal(t, "Hello and Good Morning!", rem)
-	assert.Equal(t, "Hello", ext)
+	requireNoError(t, err)
+	assertEqual(t, "Hello and Good Morning!", rem)
+	assertEqual(t, "Hello", ext)
 }
 
 func TestPeekUsingSequence(t *testing.T) {
@@ -161,9 +159,9 @@ func TestPeekUsingSequence(t *testing.T) {
 		chomp.Many(chomp.Terminated(chomp.Until(" "), chomp.Tag(" "))),
 	).Run("Hello and Good Morning!")
 
-	require.NoError(t, err)
-	assert.Equal(t, "Hello and Good Morning!", rem)
-	assert.Equal(t, []string{"Hello", "and", "Good"}, ext)
+	requireNoError(t, err)
+	assertEqual(t, "Hello and Good Morning!", rem)
+	assertEqual(t, []string{"Hello", "and", "Good"}, ext)
 }
 
 func TestFlatten(t *testing.T) {
@@ -173,7 +171,7 @@ func TestFlatten(t *testing.T) {
 		chomp.Many(chomp.Parentheses()),
 	).Run("(H)(el)(lo) and Good Morning!")
 
-	require.NoError(t, err)
-	assert.Equal(t, " and Good Morning!", rem)
-	assert.Equal(t, "Hello", ext)
+	requireNoError(t, err)
+	assertEqual(t, " and Good Morning!", rem)
+	assertEqual(t, "Hello", ext)
 }

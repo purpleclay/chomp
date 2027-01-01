@@ -5,8 +5,6 @@ import (
 	"time"
 
 	"github.com/purpleclay/chomp"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // withTimeout runs fn and fails the test if it does not complete within d.
@@ -34,9 +32,9 @@ func TestManyNZeroWidthTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		rem, ext, err := chomp.ManyN(chomp.Digit0(), 0).Run("abc")
-		require.NoError(t, err)
-		assert.Equal(t, "abc", rem)
-		assert.Empty(t, ext)
+		requireNoError(t, err)
+		assertEqual(t, "abc", rem)
+		requireLen(t, ext, 0)
 	})
 }
 
@@ -44,9 +42,9 @@ func TestManyNZeroWidthUntilTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		rem, ext, err := chomp.ManyN(chomp.Until(""), 0).Run("abc")
-		require.NoError(t, err)
-		assert.Equal(t, "abc", rem)
-		assert.Empty(t, ext)
+		requireNoError(t, err)
+		assertEqual(t, "abc", rem)
+		requireLen(t, ext, 0)
 	})
 }
 
@@ -54,7 +52,7 @@ func TestManyZeroWidthTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		_, _, err := chomp.Many(chomp.Digit0()).Run("abc")
-		require.Error(t, err)
+		requireError(t, err)
 	})
 }
 
@@ -62,10 +60,10 @@ func TestSeparatedListZeroWidthTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		rem, ext, err := chomp.SeparatedList(chomp.Digit0(), chomp.Opt(chomp.Tag(","))).Run("abc")
-		require.NoError(t, err)
-		assert.Equal(t, "abc", rem)
-		require.Len(t, ext, 1)
-		assert.Empty(t, ext[0])
+		requireNoError(t, err)
+		assertEqual(t, "abc", rem)
+		requireLen(t, ext, 1)
+		assertEqual(t, "", ext[0])
 	})
 }
 
@@ -73,10 +71,10 @@ func TestSeparatedList0ZeroWidthTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		rem, ext, err := chomp.SeparatedList0(chomp.Digit0(), chomp.Opt(chomp.Tag(","))).Run("abc")
-		require.NoError(t, err)
-		assert.Equal(t, "abc", rem)
-		require.Len(t, ext, 1)
-		assert.Empty(t, ext[0])
+		requireNoError(t, err)
+		assertEqual(t, "abc", rem)
+		requireLen(t, ext, 1)
+		assertEqual(t, "", ext[0])
 	})
 }
 
@@ -84,7 +82,7 @@ func TestManyTillZeroWidthTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		_, _, err := chomp.ManyTill(chomp.Digit0(), chomp.Tag("END")).Run("abc")
-		require.Error(t, err)
+		requireError(t, err)
 	})
 }
 
@@ -92,7 +90,7 @@ func TestManyTill0ZeroWidthTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		_, _, err := chomp.ManyTill0(chomp.Digit0(), chomp.Tag("END")).Run("abc")
-		require.Error(t, err)
+		requireError(t, err)
 	})
 }
 
@@ -100,7 +98,7 @@ func TestFoldManyZeroWidthTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		_, _, err := chomp.FoldMany(chomp.Digit0(), 0, func(acc int, _ string) int { return acc }).Run("abc")
-		require.Error(t, err)
+		requireError(t, err)
 	})
 }
 
@@ -108,9 +106,9 @@ func TestFoldMany0ZeroWidthTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		rem, ext, err := chomp.FoldMany0(chomp.Digit0(), 0, func(acc int, _ string) int { return acc }).Run("abc")
-		require.NoError(t, err)
-		assert.Equal(t, "abc", rem)
-		assert.Equal(t, 0, ext)
+		requireNoError(t, err)
+		assertEqual(t, "abc", rem)
+		assertEqual(t, 0, ext)
 	})
 }
 
@@ -118,7 +116,7 @@ func TestManyCountZeroWidthTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		_, _, err := chomp.ManyCount(chomp.Digit0()).Run("abc")
-		require.Error(t, err)
+		requireError(t, err)
 	})
 }
 
@@ -126,8 +124,8 @@ func TestManyCount0ZeroWidthTerminates(t *testing.T) {
 	t.Parallel()
 	withTimeout(t, hangTimeout, func() {
 		rem, count, err := chomp.ManyCount0(chomp.Digit0()).Run("abc")
-		require.NoError(t, err)
-		assert.Equal(t, "abc", rem)
-		assert.Equal(t, 0, count)
+		requireNoError(t, err)
+		assertEqual(t, "abc", rem)
+		assertEqual(t, 0, count)
 	})
 }

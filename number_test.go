@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/purpleclay/chomp"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 type numberTest[T any] struct {
@@ -25,9 +23,9 @@ func assertNumbers[T any](t *testing.T, c chomp.Combinator[T], tests []numberTes
 
 			rem, ext, err := c.Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -49,9 +47,9 @@ func assertNumberFailures[T any](t *testing.T, c chomp.Combinator[T], tests []nu
 
 			_, _, err := c.Run(tt.input)
 			var pe chomp.CombinatorParseError
-			require.ErrorAs(t, err, &pe)
-			assert.Equal(t, tt.offset, pe.Offset())
-			assert.Contains(t, err.Error(), tt.want)
+			requireErrorAs(t, err, &pe)
+			assertEqual(t, tt.offset, pe.Offset())
+			assertContains(t, err.Error(), tt.want)
 		})
 	}
 }
@@ -66,11 +64,11 @@ func assertOutOfRange[T any](t *testing.T, c chomp.Combinator[T], inputs ...stri
 			assertFailureNonConsuming(t, "Number", " "+input, chomp.Preceded(chomp.Space(), c).Run)
 
 			_, _, err := chomp.Preceded(chomp.Space(), c).Run(" " + input)
-			require.ErrorIs(t, err, strconv.ErrRange)
+			requireErrorIs(t, err, strconv.ErrRange)
 
 			var pe chomp.CombinatorParseError
-			require.ErrorAs(t, err, &pe)
-			assert.Equal(t, 1, pe.Offset(), "must report the start of the number")
+			requireErrorAs(t, err, &pe)
+			assertEqualf(t, 1, pe.Offset(), "must report the start of the number")
 		})
 	}
 }

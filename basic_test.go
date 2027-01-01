@@ -6,8 +6,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/purpleclay/chomp"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // zeroWidthNonEmptyExt always succeeds without consuming any input, but
@@ -59,9 +57,9 @@ func TestChar(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.Char(tt.char).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -93,9 +91,9 @@ func TestAnyChar(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.AnyChar().Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -130,9 +128,9 @@ func TestSatisfy(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.Satisfy(tt.pred).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -164,9 +162,9 @@ func TestTag(t *testing.T) {
 			t.Parallel()
 			rem, tag, err := chomp.Tag(tt.tag).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.tag, tag)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.tag, tag)
 		})
 	}
 }
@@ -201,9 +199,9 @@ func TestIsA(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.IsA(tt.any).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -238,9 +236,9 @@ func TestIsNot(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.IsNot(tt.not).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -268,9 +266,9 @@ func TestMalformedUTF8ByteOffsets(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := tt.parse.Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -305,9 +303,9 @@ func TestUntil(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.Until(tt.until).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -342,9 +340,9 @@ func TestOneOf(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.OneOf(tt.oneOf).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -379,9 +377,9 @@ func TestNoneOf(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.NoneOf(tt.noneOf).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -430,9 +428,9 @@ func TestTagNoCase(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.TagNoCase(tt.tag).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -486,9 +484,9 @@ func TestTagNoCaseFoldLengthMismatch(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.TagNoCase(tt.tag).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -498,9 +496,9 @@ func TestTagNoCaseRejectsMalformedUTF8AsReplacementChar(t *testing.T) {
 
 	rem, ext, err := chomp.TagNoCase("�").Run("\xff")
 
-	require.Error(t, err)
-	assert.Equal(t, "\xff", rem)
-	assert.Empty(t, ext)
+	requireError(t, err)
+	assertEqual(t, "\xff", rem)
+	assertEqual(t, "", ext)
 }
 
 func TestTagNoCaseMatchesGenuineReplacementChar(t *testing.T) {
@@ -508,9 +506,9 @@ func TestTagNoCaseMatchesGenuineReplacementChar(t *testing.T) {
 
 	rem, ext, err := chomp.TagNoCase("�").Run("�x")
 
-	require.NoError(t, err)
-	assert.Equal(t, "x", rem)
-	assert.Equal(t, "�", ext)
+	requireNoError(t, err)
+	assertEqual(t, "x", rem)
+	assertEqual(t, "�", ext)
 }
 
 func TestTagNoCaseRejectsMalformedTagAsReplacementChar(t *testing.T) {
@@ -518,9 +516,9 @@ func TestTagNoCaseRejectsMalformedTagAsReplacementChar(t *testing.T) {
 
 	rem, ext, err := chomp.TagNoCase("\xff").Run("�x")
 
-	require.Error(t, err)
-	assert.Equal(t, "�x", rem)
-	assert.Empty(t, ext)
+	requireError(t, err)
+	assertEqual(t, "�x", rem)
+	assertEqual(t, "", ext)
 }
 
 func TestTake(t *testing.T) {
@@ -560,9 +558,9 @@ func TestTake(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.Take(tt.n).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -604,9 +602,9 @@ func TestTakeUntil1(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.TakeUntil1(tt.until).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -660,9 +658,9 @@ func TestEscaped(t *testing.T) {
 				chomp.OneOf(`"n\`),
 			).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -698,9 +696,9 @@ func TestEscapedUnicode(t *testing.T) {
 				chomp.OneOf("はに"),
 			).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -770,9 +768,9 @@ func TestEscapedTransform(t *testing.T) {
 				transform,
 			).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -823,9 +821,9 @@ func TestEscapedTransformUnicode(t *testing.T) {
 				transform,
 			).Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -835,9 +833,9 @@ func TestEscapedTransformingNormal(t *testing.T) {
 
 	rem, ext, err := chomp.Escaped(chomp.Parentheses(), '\\', chomp.OneOf("n")).Run("(ab)(cd)")
 
-	require.NoError(t, err)
-	assert.Empty(t, rem)
-	assert.Equal(t, "(ab)(cd)", ext)
+	requireNoError(t, err)
+	assertEqual(t, "", rem)
+	assertEqual(t, "(ab)(cd)", ext)
 }
 
 func TestEscapedTransformingEscapable(t *testing.T) {
@@ -845,9 +843,9 @@ func TestEscapedTransformingEscapable(t *testing.T) {
 
 	rem, ext, err := chomp.Escaped(chomp.Tag("a"), '\\', chomp.Parentheses()).Run(`a\(x)a`)
 
-	require.NoError(t, err)
-	assert.Empty(t, rem)
-	assert.Equal(t, `a\(x)a`, ext)
+	requireNoError(t, err)
+	assertEqual(t, "", rem)
+	assertEqual(t, `a\(x)a`, ext)
 }
 
 func TestEscapedNeverStallsOnEmptyExt(t *testing.T) {
@@ -855,9 +853,9 @@ func TestEscapedNeverStallsOnEmptyExt(t *testing.T) {
 
 	rem, ext, err := chomp.Escaped(consumesButEmptyExt, '\\', chomp.OneOf("n")).Run("abc")
 
-	require.NoError(t, err)
-	assert.Empty(t, rem)
-	assert.Equal(t, "abc", ext)
+	requireNoError(t, err)
+	assertEqual(t, "", rem)
+	assertEqual(t, "abc", ext)
 }
 
 func TestEscapedNeverLoopsOnZeroWidthNonEmptyExt(t *testing.T) {
@@ -865,7 +863,7 @@ func TestEscapedNeverLoopsOnZeroWidthNonEmptyExt(t *testing.T) {
 
 	withTimeout(t, hangTimeout, func() {
 		_, _, err := chomp.Escaped(zeroWidthNonEmptyExt, '\\', chomp.OneOf("n")).Run("abc")
-		require.Error(t, err)
+		requireError(t, err)
 	})
 }
 
@@ -874,9 +872,9 @@ func TestEscapedTransformNeverStallsOnEmptyTransform(t *testing.T) {
 
 	rem, ext, err := chomp.EscapedTransform(chomp.While(chomp.IsLetter), '\\', consumesButEmptyExt).Run(`ab\xcd`)
 
-	require.NoError(t, err)
-	assert.Empty(t, rem)
-	assert.Equal(t, "abcd", ext)
+	requireNoError(t, err)
+	assertEqual(t, "", rem)
+	assertEqual(t, "abcd", ext)
 }
 
 func TestEscapedTransformNeverLoopsOnZeroWidthNonEmptyExt(t *testing.T) {
@@ -887,7 +885,7 @@ func TestEscapedTransformNeverLoopsOnZeroWidthNonEmptyExt(t *testing.T) {
 			return s, "", errors.New("boom")
 		}
 		_, _, err := chomp.EscapedTransform(zeroWidthNonEmptyExt, '\\', transform).Run("abc")
-		require.Error(t, err)
+		requireError(t, err)
 	})
 }
 
@@ -896,7 +894,8 @@ func TestCombinatorError(t *testing.T) {
 
 	_, _, err := chomp.OneOf("!h").Run("Happy Monday")
 
-	assert.EqualError(t, err, `chomp: parse error at line 1, column 1 (offset 0): expected a character in "!h"`)
+	requireError(t, err)
+	assertEqual(t, `chomp: parse error at line 1, column 1 (offset 0): expected a character in "!h"`, err.Error())
 }
 
 func TestParserCombinatorError(t *testing.T) {
@@ -907,7 +906,8 @@ func TestParserCombinatorError(t *testing.T) {
 		chomp.Tag(":"),
 		chomp.Tag("marvel")).Run("the legend of batman:dc:9781801260336:£19.99")
 
-	assert.EqualError(t, err, `chomp: parse error at line 1, column 22 (offset 21): expected "marvel"`)
+	requireError(t, err)
+	assertEqual(t, `chomp: parse error at line 1, column 22 (offset 21): expected "marvel"`, err.Error())
 }
 
 func TestEmptyPatternBehaviour(t *testing.T) {
@@ -981,15 +981,15 @@ func TestEmptyPatternBehaviour(t *testing.T) {
 			rem, ext, err := tt.run.Run(tt.input)
 
 			if tt.wantErr {
-				require.Error(t, err)
-				assert.Equal(t, tt.input, rem)
-				assert.Empty(t, ext)
+				requireError(t, err)
+				assertEqual(t, tt.input, rem)
+				assertEqual(t, "", ext)
 				return
 			}
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -1010,9 +1010,9 @@ func TestEmptyPatternZeroWidthCombinatorsDoNotHang(t *testing.T) {
 			t.Parallel()
 			withTimeout(t, hangTimeout, func() {
 				rem, ext, err := chomp.ManyN(tt.c, 0).Run("abc")
-				require.NoError(t, err)
-				assert.Equal(t, "abc", rem)
-				assert.Empty(t, ext)
+				requireNoError(t, err)
+				assertEqual(t, "abc", rem)
+				requireLen(t, ext, 0)
 			})
 		})
 	}
@@ -1023,7 +1023,7 @@ func TestIsNotEmptySequenceOnEmptyInputFails(t *testing.T) {
 
 	rem, ext, err := chomp.IsNot("").Run("")
 
-	require.Error(t, err)
-	assert.Empty(t, rem)
-	assert.Empty(t, ext)
+	requireError(t, err)
+	assertEqual(t, "", rem)
+	assertEqual(t, "", ext)
 }

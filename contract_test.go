@@ -1,13 +1,13 @@
 package chomp_test
 
 import (
+	"errors"
 	"strconv"
+	"strings"
 	"testing"
 	"unicode"
 
 	"github.com/purpleclay/chomp"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // assertFailureNonConsuming asserts rule 1 of the combinator contract:
@@ -17,12 +17,16 @@ func assertFailureNonConsuming[S any](t *testing.T, name, input string, run func
 	t.Helper()
 
 	rem, ext, err := run(input)
-	require.Errorf(t, err, "%s: expected failure for input %q", name, input)
+	if err == nil {
+		t.Fatalf("%s: expected failure for input %q", name, input)
+	}
 
 	var zero S
-	assert.Equalf(t, input, rem, "%s: on failure, rem must equal the original input", name)
-	assert.Equalf(t, zero, ext, "%s: on failure, ext must be the zero value", name)
-	assert.NotContainsf(t, err.Error(), "\n", "%s: Error() must not contain a newline", name)
+	assertEqualf(t, input, rem, "%s: on failure, rem must equal the original input", name)
+	assertEqualf(t, zero, ext, "%s: on failure, ext must be the zero value", name)
+	if strings.Contains(err.Error(), "\n") {
+		t.Errorf("%s: Error() must not contain a newline: %q", name, err.Error())
+	}
 }
 
 // assertNegativeCountFailsGracefully asserts a count-taking combinator
@@ -35,15 +39,21 @@ func assertNegativeCountFailsGracefully[S any](t *testing.T, name, input string,
 	t.Helper()
 
 	rem, ext, err := run(input)
-	require.Errorf(t, err, "%s: expected failure for negative count", name)
+	if err == nil {
+		t.Fatalf("%s: expected failure for negative count", name)
+	}
 
 	var zero S
-	assert.Equalf(t, input, rem, "%s: on failure, rem must equal the original input", name)
-	assert.Equalf(t, zero, ext, "%s: on failure, ext must be the zero value", name)
-	assert.NotContainsf(t, err.Error(), "\n", "%s: Error() must not contain a newline", name)
+	assertEqualf(t, input, rem, "%s: on failure, rem must equal the original input", name)
+	assertEqualf(t, zero, ext, "%s: on failure, ext must be the zero value", name)
+	if strings.Contains(err.Error(), "\n") {
+		t.Errorf("%s: Error() must not contain a newline: %q", name, err.Error())
+	}
 
 	var pe chomp.CombinatorParseError
-	assert.NotErrorAsf(t, err, &pe, "%s: negative count error must not be a CombinatorParseError", name)
+	if errors.As(err, &pe) {
+		t.Errorf("%s: negative count error must not be a CombinatorParseError: %v", name, err)
+	}
 }
 
 // assertSuccessIsPrefix asserts rule 2 of the combinator contract: on
@@ -53,8 +63,10 @@ func assertSuccessIsPrefix(t *testing.T, name, input string, run func(string) (s
 	t.Helper()
 
 	rem, ext, err := run(input)
-	require.NoErrorf(t, err, "%s: expected success for input %q", name, input)
-	assert.Equalf(t, input, ext+rem, "%s: input must equal ext+rem", name)
+	if err != nil {
+		t.Fatalf("%s: expected success for input %q: %v", name, input, err)
+	}
+	assertEqualf(t, input, ext+rem, "%s: input must equal ext+rem", name)
 }
 
 func TestContract_FailureNonConsuming(t *testing.T) {

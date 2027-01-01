@@ -8,8 +8,6 @@ import (
 	"unsafe"
 
 	"github.com/purpleclay/chomp"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestFinalizeDropsOriginalInput(t *testing.T) {
@@ -21,7 +19,7 @@ func TestFinalizeDropsOriginalInput(t *testing.T) {
 	})
 
 	_, _, err := chomp.Tag("nomatch").Run(input)
-	require.Error(t, err)
+	requireError(t, err)
 
 	for range 20 {
 		runtime.GC()
@@ -40,19 +38,19 @@ func TestFinalizeIsIdempotent(t *testing.T) {
 	t.Parallel()
 
 	_, _, rawErr := chomp.Tag("Hello")(chomp.NewState("Goodbye"))
-	require.Error(t, rawErr)
+	requireError(t, rawErr)
 
 	once := chomp.Finalize(rawErr)
 	twice := chomp.Finalize(once)
 
-	assert.Equal(t, rawErr.Error(), once.Error(), "finalising must not change the rendered message")
-	assert.Equal(t, once.Error(), twice.Error())
+	assertEqualf(t, rawErr.Error(), once.Error(), "finalising must not change the rendered message")
+	assertEqual(t, once.Error(), twice.Error())
 
 	var pe1, pe2 chomp.CombinatorParseError
-	require.ErrorAs(t, once, &pe1)
-	require.ErrorAs(t, twice, &pe2)
-	assert.Equal(t, pe1, pe2, "applying Finalize twice must be a no-op")
-	assert.Equal(t, pe1.Snippet(), pe2.Snippet())
+	requireErrorAs(t, once, &pe1)
+	requireErrorAs(t, twice, &pe2)
+	assertEqualf(t, pe1, pe2, "applying Finalize twice must be a no-op")
+	assertEqual(t, pe1.Snippet(), pe2.Snippet())
 }
 
 func TestFinalizeAlternativesErrorDoesNotMutateRetainedCopy(t *testing.T) {
@@ -60,20 +58,22 @@ func TestFinalizeAlternativesErrorDoesNotMutateRetainedCopy(t *testing.T) {
 
 	first := chomp.First(chomp.Tag("Light"), chomp.Tag("Dark"))
 	_, _, rawErr := first(chomp.NewState("Knight"))
-	require.Error(t, rawErr)
+	requireError(t, rawErr)
 
 	var retained chomp.AlternativesError
-	require.ErrorAs(t, rawErr, &retained)
+	requireErrorAs(t, rawErr, &retained)
 
 	var peBefore chomp.CombinatorParseError
-	require.ErrorAs(t, retained.Errs[0], &peBefore)
-	require.Equal(t, "Knight", peBefore.State.Rest(), "sanity check: State starts live")
+	requireErrorAs(t, retained.Errs[0], &peBefore)
+	if got := peBefore.State.Rest(); got != "Knight" {
+		t.Fatalf("sanity check: State starts live, got: %q", got)
+	}
 
 	_ = chomp.Finalize(rawErr)
 
 	var peAfter chomp.CombinatorParseError
-	require.ErrorAs(t, retained.Errs[0], &peAfter)
-	assert.Equal(t, "Knight", peAfter.State.Rest(),
+	requireErrorAs(t, retained.Errs[0], &peAfter)
+	assertEqualf(t, "Knight", peAfter.State.Rest(),
 		"finalizing rawErr must not clear State in a separately retained copy's inner errors")
 }
 
@@ -84,17 +84,17 @@ func assertSnippetStableAcrossFinalize[T any](t *testing.T, input string, c chom
 	t.Helper()
 
 	_, _, rawErr := c(chomp.NewState(input))
-	require.Error(t, rawErr)
+	requireError(t, rawErr)
 	var rawPE chomp.CombinatorParseError
-	require.ErrorAs(t, rawErr, &rawPE)
+	requireErrorAs(t, rawErr, &rawPE)
 
 	_, _, runErr := c.Run(input)
-	require.Error(t, runErr)
+	requireError(t, runErr)
 	var finalPE chomp.CombinatorParseError
-	require.ErrorAs(t, runErr, &finalPE)
+	requireErrorAs(t, runErr, &finalPE)
 
-	assert.Equal(t, rawPE.Error(), finalPE.Error())
-	assert.Equal(t, rawPE.Snippet(), finalPE.Snippet())
+	assertEqual(t, rawPE.Error(), finalPE.Error())
+	assertEqual(t, rawPE.Snippet(), finalPE.Snippet())
 }
 
 func TestSnippetIdenticalBeforeAndAfterFinalize(t *testing.T) {

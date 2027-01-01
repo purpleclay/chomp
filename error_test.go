@@ -10,8 +10,6 @@ import (
 	"testing"
 
 	"github.com/purpleclay/chomp"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestCombinatorParseError_Error(t *testing.T) {
@@ -20,25 +18,25 @@ func TestCombinatorParseError_Error(t *testing.T) {
 	t.Run("LiteralQuoting", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := chomp.Tag("Hello").Run("Goodbye")
-		assert.Equal(t, `chomp: parse error at line 1, column 1 (offset 0): expected "Hello"`, err.Error())
+		assertEqual(t, `chomp: parse error at line 1, column 1 (offset 0): expected "Hello"`, err.Error())
 	})
 
 	t.Run("PredicateDerived", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := chomp.Digit().Run("abc")
-		assert.Equal(t, "chomp: parse error at line 1, column 1 (offset 0): expected digit", err.Error())
+		assertEqual(t, "chomp: parse error at line 1, column 1 (offset 0): expected digit", err.Error())
 	})
 
 	t.Run("FallbackMap", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := chomp.Eof().Run("remaining")
-		assert.Equal(t, "chomp: parse error at line 1, column 1 (offset 0): expected end of input", err.Error())
+		assertEqual(t, "chomp: parse error at line 1, column 1 (offset 0): expected end of input", err.Error())
 	})
 
 	t.Run("SecondLine", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := chomp.Pair(chomp.Tag("first\n"), chomp.Tag("third")).Run("first\nsecond")
-		assert.Equal(t, `chomp: parse error at line 2, column 1 (offset 6): expected "third"`, err.Error())
+		assertEqual(t, `chomp: parse error at line 2, column 1 (offset 6): expected "third"`, err.Error())
 	})
 
 	t.Run("LabelsAppendWhileParsingClause", func(t *testing.T) {
@@ -48,7 +46,7 @@ func TestCombinatorParseError_Error(t *testing.T) {
 			State:    chomp.NewState("Goodbye"),
 			Labels:   []string{"manifest", "version"},
 		}
-		assert.Equal(t,
+		assertEqual(t,
 			`chomp: parse error at line 1, column 1 (offset 0): expected "Hello" while parsing manifest > version`,
 			err.Error())
 	})
@@ -60,7 +58,7 @@ func TestCombinatorParseError_Error(t *testing.T) {
 			State:    chomp.NewState("y"),
 			Labels:   []string{"a", "b"},
 		}
-		assert.NotContains(t, err.Error(), "\n")
+		assertNotContains(t, err.Error(), "\n")
 	})
 }
 
@@ -70,19 +68,21 @@ func TestCombinatorParseError_Cause(t *testing.T) {
 	const want = `strconv.Atoi: parsing "99999999999999999999": value out of range while parsing port`
 
 	_, _, err := chomp.Label("port", chomp.MapRes(chomp.Digit(), strconv.Atoi)).Run("99999999999999999999")
-	assert.Equal(t, "chomp: parse error at line 1, column 1 (offset 0): "+want, err.Error())
-	require.ErrorIs(t, err, strconv.ErrRange)
+	assertEqual(t, "chomp: parse error at line 1, column 1 (offset 0): "+want, err.Error())
+	requireErrorIs(t, err, strconv.ErrRange)
 
 	var pe chomp.CombinatorParseError
-	require.ErrorAs(t, err, &pe)
-	assert.Equal(t, "  |\n1 | 99999999999999999999\n  | ^ "+want, pe.Snippet())
+	requireErrorAs(t, err, &pe)
+	assertEqual(t, "  |\n1 | 99999999999999999999\n  | ^ "+want, pe.Snippet())
 
 	attrs := map[string]string{}
 	for _, a := range pe.LogValue().Group() {
 		attrs[a.Key] = a.Value.String()
 	}
-	assert.Equal(t, `strconv.Atoi: parsing "99999999999999999999": value out of range`, attrs["cause"])
-	assert.NotContains(t, attrs, "expected")
+	assertEqual(t, `strconv.Atoi: parsing "99999999999999999999": value out of range`, attrs["cause"])
+	if got, ok := attrs["expected"]; ok {
+		t.Errorf("expected key must be omitted when Cause is set, got: %q", got)
+	}
 }
 
 func TestCombinatorParseError_CallerTextStaysOnOneLine(t *testing.T) {
@@ -108,14 +108,14 @@ func TestCombinatorParseError_CallerTextStaysOnOneLine(t *testing.T) {
 			t.Parallel()
 
 			_, _, err := tt.run("1")
-			require.Error(t, err)
-			assert.Equal(t, "chomp: parse error at line 1, column 1 (offset 0): "+tt.want, err.Error())
+			requireError(t, err)
+			assertEqual(t, "chomp: parse error at line 1, column 1 (offset 0): "+tt.want, err.Error())
 
 			var pe chomp.CombinatorParseError
-			require.ErrorAs(t, err, &pe)
-			assert.Equal(t, "  |\n1 | 1\n  | ^ "+tt.want, pe.Snippet())
+			requireErrorAs(t, err, &pe)
+			assertEqual(t, "  |\n1 | 1\n  | ^ "+tt.want, pe.Snippet())
 			if pe.Cause != nil {
-				assert.Equal(t, errLines, pe.Cause, "Cause must keep the mapper's own error")
+				assertEqualf(t, errLines, pe.Cause, "Cause must keep the mapper's own error")
 			}
 		})
 	}
@@ -133,97 +133,97 @@ func TestCombinatorParseError_Snippet(t *testing.T) {
 			chomp.Tag("."),
 			chomp.Digit(),
 		).Run("version = 1.4.x")
-		require.Error(t, err)
+		requireError(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.ErrorAs(t, err, &pe)
+		requireErrorAs(t, err, &pe)
 
 		want := "  |\n" +
 			"1 | version = 1.4.x\n" +
 			"  | " + strings.Repeat(" ", 14) + "^ expected digit"
-		assert.Equal(t, want, pe.Snippet())
+		assertEqual(t, want, pe.Snippet())
 	})
 
 	t.Run("EOF", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := chomp.Pair(chomp.Tag("Hello"), chomp.Tag(", World")).Run("Hello")
-		require.Error(t, err)
+		requireError(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.ErrorAs(t, err, &pe)
+		requireErrorAs(t, err, &pe)
 
 		want := "  |\n" +
 			"1 | Hello\n" +
 			"  | " + strings.Repeat(" ", 5) + `^ expected ", World"`
-		assert.Equal(t, want, pe.Snippet())
+		assertEqual(t, want, pe.Snippet())
 	})
 
 	t.Run("Tabbed", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := chomp.Pair(chomp.Tag("a\tb\t"), chomp.Tag("Y")).Run("a\tb\tX")
-		require.Error(t, err)
+		requireError(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.ErrorAs(t, err, &pe)
+		requireErrorAs(t, err, &pe)
 
 		want := "  |\n" +
 			"1 | a\tb\tX\n" +
 			"  | " + " \t \t" + `^ expected "Y"`
-		assert.Equal(t, want, pe.Snippet())
+		assertEqual(t, want, pe.Snippet())
 	})
 
 	t.Run("LongLineTruncated", func(t *testing.T) {
 		t.Parallel()
 		input := strings.Repeat("x", 150) + "!"
 		_, _, err := chomp.Pair(chomp.Take(120), chomp.Tag("Y")).Run(input)
-		require.Error(t, err)
+		requireError(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.ErrorAs(t, err, &pe)
+		requireErrorAs(t, err, &pe)
 
 		wantLine := "1 | … " + strings.Repeat("x", 70) + "!"
 		wantCaret := "  | " + strings.Repeat(" ", 42) + `^ expected "Y"`
 		want := "  |\n" + wantLine + "\n" + wantCaret
-		assert.Equal(t, want, pe.Snippet())
+		assertEqual(t, want, pe.Snippet())
 	})
 
 	t.Run("MultiByte", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := chomp.Pair(chomp.Tag("こんにちは、"), chomp.Tag("Earth")).Run("こんにちは、World")
-		require.Error(t, err)
+		requireError(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.ErrorAs(t, err, &pe)
+		requireErrorAs(t, err, &pe)
 
-		assert.Equal(t, 18, pe.Offset(), "offset must be a byte offset")
+		assertEqualf(t, 18, pe.Offset(), "offset must be a byte offset")
 		line, col := pe.Position()
-		assert.Equal(t, 1, line)
-		assert.Equal(t, 7, col, "column must be rune-counted, not byte-counted")
+		assertEqual(t, 1, line)
+		assertEqualf(t, 7, col, "column must be rune-counted, not byte-counted")
 
 		want := "  |\n" +
 			"1 | こんにちは、World\n" +
 			"  | " + strings.Repeat(" ", 6) + `^ expected "Earth"`
-		assert.Equal(t, want, pe.Snippet())
+		assertEqual(t, want, pe.Snippet())
 	})
 
 	t.Run("BareCRLineBoundary", func(t *testing.T) {
 		t.Parallel()
 		_, _, err := chomp.All(chomp.Eol(), chomp.Eol(), chomp.Tag("GOODTAG")).
 			Run("line1\rline2\rBADTAG")
-		require.Error(t, err)
+		requireError(t, err)
 
 		var pe chomp.CombinatorParseError
-		require.ErrorAs(t, err, &pe)
+		requireErrorAs(t, err, &pe)
 
-		assert.Equal(t, 12, pe.Offset())
+		assertEqual(t, 12, pe.Offset())
 		line, col := pe.Position()
-		assert.Equal(t, 3, line, "two bare-CR line breaks precede the failure")
-		assert.Equal(t, 1, col)
+		assertEqualf(t, 3, line, "two bare-CR line breaks precede the failure")
+		assertEqual(t, 1, col)
 
 		want := "  |\n" +
 			"3 | BADTAG\n" +
 			"  | ^ expected \"GOODTAG\""
-		assert.Equal(t, want, pe.Snippet())
+		assertEqual(t, want, pe.Snippet())
 	})
 }
 
@@ -234,22 +234,24 @@ func TestCombinatorParseError_LogValue(t *testing.T) {
 		t.Parallel()
 		_, _, err := chomp.Digit().Run("abc")
 		var pe chomp.CombinatorParseError
-		require.ErrorAs(t, err, &pe)
+		requireErrorAs(t, err, &pe)
 
 		v := pe.LogValue()
-		require.Equal(t, slog.KindGroup, v.Kind())
+		if v.Kind() != slog.KindGroup {
+			t.Fatalf("want a group, got: %s", v.Kind())
+		}
 
 		attrs := map[string]slog.Value{}
 		for _, a := range v.Group() {
 			attrs[a.Key] = a.Value
 		}
 
-		assert.Equal(t, int64(0), attrs["offset"].Int64())
-		assert.Equal(t, int64(1), attrs["line"].Int64())
-		assert.Equal(t, int64(1), attrs["column"].Int64())
-		assert.Equal(t, "digit", attrs["expected"].String())
+		assertEqual(t, int64(0), attrs["offset"].Int64())
+		assertEqual(t, int64(1), attrs["line"].Int64())
+		assertEqual(t, int64(1), attrs["column"].Int64())
+		assertEqual(t, "digit", attrs["expected"].String())
 		_, hasContext := attrs["context"]
-		assert.False(t, hasContext, "context key must be omitted when Labels is empty")
+		assertEqualf(t, false, hasContext, "context key must be omitted when Labels is empty")
 	})
 
 	t.Run("ContextPresentWhenLabelsSet", func(t *testing.T) {
@@ -264,7 +266,7 @@ func TestCombinatorParseError_LogValue(t *testing.T) {
 		for _, a := range err.LogValue().Group() {
 			attrs[a.Key] = a.Value
 		}
-		assert.Equal(t, "version value > semver", attrs["context"].String())
+		assertEqual(t, "version value > semver", attrs["context"].String())
 	})
 
 	t.Run("JSONHandlerEndToEnd", func(t *testing.T) {
@@ -276,14 +278,16 @@ func TestCombinatorParseError_LogValue(t *testing.T) {
 		logger.Error("failed to parse manifest", "err", err)
 
 		var record map[string]any
-		require.NoError(t, json.Unmarshal(buf.Bytes(), &record))
+		requireNoError(t, json.Unmarshal(buf.Bytes(), &record))
 
 		errField, ok := record["err"].(map[string]any)
-		require.True(t, ok, "err field must be a structured object, not a string")
-		assert.InDelta(t, 0, errField["offset"], 0)
-		assert.InDelta(t, 1, errField["line"], 0)
-		assert.InDelta(t, 1, errField["column"], 0)
-		assert.Equal(t, "digit", errField["expected"])
+		if !ok {
+			t.Fatalf("err field must be a structured object, got: %#v", record["err"])
+		}
+		assertEqual(t, 0.0, errField["offset"])
+		assertEqual(t, 1.0, errField["line"])
+		assertEqual(t, 1.0, errField["column"])
+		assertEqual(t, "digit", errField["expected"])
 	})
 }
 
@@ -293,33 +297,33 @@ func TestWrapperErrors_DelegateRendering(t *testing.T) {
 	// Pair wraps its inner failure in a ParserError.
 	_, _, pairErr := chomp.Pair(chomp.Tag("Hello, "), chomp.Tag("World")).Run("Hello, Mars")
 	var wrappedParserErr chomp.ParserError
-	require.ErrorAs(t, pairErr, &wrappedParserErr)
+	requireErrorAs(t, pairErr, &wrappedParserErr)
 
 	var innerFromPair chomp.CombinatorParseError
-	require.ErrorAs(t, pairErr, &innerFromPair)
-	assert.Equal(t, innerFromPair.Error(), wrappedParserErr.Error(),
+	requireErrorAs(t, pairErr, &innerFromPair)
+	assertEqualf(t, innerFromPair.Error(), wrappedParserErr.Error(),
 		"ParserError.Error() must equal its inner CombinatorParseError.Error()")
-	assert.Equal(t, innerFromPair.LogValue(), wrappedParserErr.LogValue())
+	assertEqual(t, innerFromPair.LogValue(), wrappedParserErr.LogValue())
 
 	// Repeat wraps its inner failure in a RangedParserError.
 	_, _, repeatErr := chomp.Repeat(chomp.Tag("ab"), 3).Run("abxy")
 	var wrappedRangedErr chomp.RangedParserError
-	require.ErrorAs(t, repeatErr, &wrappedRangedErr)
+	requireErrorAs(t, repeatErr, &wrappedRangedErr)
 
 	var innerFromRepeat chomp.CombinatorParseError
-	require.ErrorAs(t, repeatErr, &innerFromRepeat)
-	assert.Equal(t, innerFromRepeat.Error(), wrappedRangedErr.Error())
-	assert.Equal(t, innerFromRepeat.LogValue(), wrappedRangedErr.LogValue())
+	requireErrorAs(t, repeatErr, &innerFromRepeat)
+	assertEqual(t, innerFromRepeat.Error(), wrappedRangedErr.Error())
+	assertEqual(t, innerFromRepeat.LogValue(), wrappedRangedErr.LogValue())
 
 	// Cut wraps its inner failure in a CutError.
 	_, _, cutErr := chomp.Cut(chomp.Tag("Hello")).Run("World")
 	var wrappedCutErr chomp.CutError
-	require.ErrorAs(t, cutErr, &wrappedCutErr)
+	requireErrorAs(t, cutErr, &wrappedCutErr)
 
 	var innerFromCut chomp.CombinatorParseError
-	require.ErrorAs(t, cutErr, &innerFromCut)
-	assert.Equal(t, innerFromCut.Error(), wrappedCutErr.Error())
-	assert.Equal(t, innerFromCut.LogValue(), wrappedCutErr.LogValue())
+	requireErrorAs(t, cutErr, &innerFromCut)
+	assertEqual(t, innerFromCut.Error(), wrappedCutErr.Error())
+	assertEqual(t, innerFromCut.LogValue(), wrappedCutErr.LogValue())
 }
 
 func TestZeroValueWrappersDoNotPanic(t *testing.T) {
@@ -329,36 +333,30 @@ func TestZeroValueWrappersDoNotPanic(t *testing.T) {
 		t.Parallel()
 		var e chomp.ParserError
 
-		require.NotPanics(t, func() { _ = e.Error() })
-		assert.Contains(t, e.Error(), "parser error with no underlying cause")
-		assert.NotContains(t, e.Error(), "\n")
+		assertContains(t, e.Error(), "parser error with no underlying cause")
+		assertNotContains(t, e.Error(), "\n")
 
-		require.NotPanics(t, func() { _ = e.LogValue() })
-		assert.Equal(t, e.Error(), e.LogValue().String())
+		assertEqual(t, e.Error(), e.LogValue().String())
 	})
 
 	t.Run("RangedParserError", func(t *testing.T) {
 		t.Parallel()
 		var e chomp.RangedParserError
 
-		require.NotPanics(t, func() { _ = e.Error() })
-		assert.Contains(t, e.Error(), "parser error with no underlying cause")
-		assert.NotContains(t, e.Error(), "\n")
+		assertContains(t, e.Error(), "parser error with no underlying cause")
+		assertNotContains(t, e.Error(), "\n")
 
-		require.NotPanics(t, func() { _ = e.LogValue() })
-		assert.Equal(t, e.Error(), e.LogValue().String())
+		assertEqual(t, e.Error(), e.LogValue().String())
 	})
 
 	t.Run("CutError", func(t *testing.T) {
 		t.Parallel()
 		var e chomp.CutError
 
-		require.NotPanics(t, func() { _ = e.Error() })
-		assert.Equal(t, "chomp: cut error with no underlying cause", e.Error())
-		assert.NotContains(t, e.Error(), "\n")
+		assertEqual(t, "chomp: cut error with no underlying cause", e.Error())
+		assertNotContains(t, e.Error(), "\n")
 
-		require.NotPanics(t, func() { _ = e.LogValue() })
-		assert.Equal(t, e.Error(), e.LogValue().String())
+		assertEqual(t, e.Error(), e.LogValue().String())
 	})
 }
 
@@ -368,11 +366,15 @@ func TestIOutOfBoundsError(t *testing.T) {
 	_, _, err := chomp.I(
 		chomp.All(chomp.Tag("Hello"), chomp.Tag(", World!")), 5).
 		Run("Hello, World!")
-	require.Error(t, err)
+	requireError(t, err)
 
-	assert.True(t, strings.HasPrefix(err.Error(), "chomp: "))
-	assert.NotContains(t, err.Error(), "\n")
+	if !strings.HasPrefix(err.Error(), "chomp: ") {
+		t.Errorf("%q must start with %q", err.Error(), "chomp: ")
+	}
+	assertNotContains(t, err.Error(), "\n")
 
 	var pe chomp.CombinatorParseError
-	assert.NotErrorAs(t, err, &pe, "I's out-of-bounds error must not be a CombinatorParseError")
+	if errors.As(err, &pe) {
+		t.Errorf("I's out-of-bounds error must not be a CombinatorParseError: %v", err)
+	}
 }
