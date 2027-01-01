@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	"github.com/purpleclay/chomp"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestCrlf(t *testing.T) {
@@ -35,9 +33,9 @@ func TestCrlf(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.Crlf().Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -58,9 +56,9 @@ func TestCrlfRejectsBareLineEndings(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.Crlf().Run(tt.input)
 
-			require.Error(t, err)
-			assert.Equal(t, tt.input, rem)
-			assert.Empty(t, ext)
+			requireError(t, err)
+			assertEqual(t, tt.input, rem)
+			assertEqual(t, "", ext)
 		})
 	}
 }
@@ -98,9 +96,9 @@ func TestLineEnding(t *testing.T) {
 			t.Parallel()
 			rem, ext, err := chomp.LineEnding().Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }
@@ -110,9 +108,9 @@ func TestLineEndingRejectsBareCR(t *testing.T) {
 
 	rem, ext, err := chomp.LineEnding().Run("\rHello")
 
-	require.Error(t, err)
-	assert.Equal(t, "\rHello", rem)
-	assert.Empty(t, ext)
+	requireError(t, err)
+	assertEqual(t, "\rHello", rem)
+	assertEqual(t, "", ext)
 }
 
 func TestEol(t *testing.T) {
@@ -162,9 +160,9 @@ It's a great day`,
 			t.Parallel()
 			rem, ext, err := chomp.Eol().Run(tt.input)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.rem, rem)
-			assert.Equal(t, tt.ext, ext)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
 		})
 	}
 }

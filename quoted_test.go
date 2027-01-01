@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	"github.com/purpleclay/chomp"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestQuotedString(t *testing.T) {
@@ -28,9 +26,9 @@ func TestQuotedString(t *testing.T) {
 			t.Parallel()
 
 			rem, got, err := chomp.QuotedString().Run(tt.input + " rest")
-			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
-			assert.Equal(t, " rest", rem)
+			requireNoError(t, err)
+			assertEqual(t, tt.want, got)
+			assertEqual(t, " rest", rem)
 		})
 	}
 }
@@ -72,9 +70,9 @@ func TestQuotedStringErrors(t *testing.T) {
 			assertFailureNonConsuming(t, "QuotedString", tt.input, chomp.QuotedString().Run)
 			_, _, err := chomp.QuotedString().Run(tt.input)
 			var pe chomp.CombinatorParseError
-			require.ErrorAs(t, err, &pe)
-			assert.Equal(t, tt.offset, pe.Offset())
-			assert.Contains(t, err.Error(), tt.message)
+			requireErrorAs(t, err, &pe)
+			assertEqual(t, tt.offset, pe.Offset())
+			assertContains(t, err.Error(), tt.message)
 		})
 	}
 }
@@ -85,10 +83,10 @@ func TestQuotedStringNested(t *testing.T) {
 	start := chomp.NewState("key\n\"é\\z\"").Advance(4)
 	rem, _, err := chomp.QuotedString()(start)
 	var pe chomp.CombinatorParseError
-	require.ErrorAs(t, err, &pe)
-	assert.Equal(t, start, rem)
-	assert.Equal(t, 7, pe.Offset())
+	requireErrorAs(t, err, &pe)
+	assertEqual(t, start, rem)
+	assertEqual(t, 7, pe.Offset())
 	line, col := pe.Position()
-	assert.Equal(t, 2, line)
-	assert.Equal(t, 3, col)
+	assertEqual(t, 2, line)
+	assertEqual(t, 3, col)
 }

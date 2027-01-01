@@ -27,6 +27,8 @@ How `chomp` compares with regular expressions:
 go get github.com/purpleclay/chomp
 ```
 
+Chomp only uses the standard library, so it doesn't add any other dependencies to your project.
+
 ## How It Works
 
 A **combinator** is a function that parses a [State](https://pkg.go.dev/github.com/purpleclay/chomp#State) (the original input plus a cursor) and returns a tuple `(rem, ext, err)`. `Run` is the string-in/string-out entry point for a top-level parse:

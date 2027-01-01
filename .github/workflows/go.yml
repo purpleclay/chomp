@@ -10,7 +10,6 @@ on:
       - "flake.lock"
       - "flake.nix"
       - "go.mod"
-      - "go.sum"
       - "proptest/go.mod"
       - "proptest/go.sum"
   pull_request:
@@ -23,7 +22,6 @@ on:
       - "flake.lock"
       - "flake.nix"
       - "go.mod"
-      - "go.sum"
       - "proptest/go.mod"
       - "proptest/go.sum"
 
@@ -165,6 +163,14 @@ jobs:
           authToken: "${{ secrets.GH_CACHIX }}"
           skipPush: true
           useDaemon: false
+
+      # Any dependency here, even a test one, ends up in the go.sum of projects using chomp
+      - name: no_dependencies
+        run: |
+          if grep -n '^require' go.mod; then
+            echo "::error file=go.mod::chomp must only use the standard library"
+            exit 1
+          fi
 
       - name: go_build
         run: nix develop -c go build ./...
