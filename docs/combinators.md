@@ -247,6 +247,43 @@ chomp.Delimited(chomp.Tag("'"), chomp.Until("'"), chomp.Tag("'")).Run("'Hello, W
 // ext: "Hello, World!"
 ```
 
+### Token
+
+Matches a combinator surrounded by optional whitespace, dropping the surrounding
+spaces, tabs, newlines and carriage returns but keeping the inner result.
+Equivalent to `Delimited(Multispace0(), c, Multispace0())`.
+
+For example, a grammar with optional whitespace around each part of a config
+entry can be written explicitly:
+
+```go
+ws := chomp.Multispace0()
+chomp.SepPair(
+    chomp.Delimited(ws, chomp.Alpha(), ws),
+    chomp.Delimited(ws, chomp.Tag("="), ws),
+    chomp.Delimited(ws, chomp.Digit(), ws)).Run(" port = 80\n")
+// rem: ""
+// ext: Tuple2[string, string]{First: "port", Second: "80"}
+```
+
+Or with `Token`:
+
+```go
+chomp.SepPair(
+    chomp.Token(chomp.Alpha()),
+    chomp.Token(chomp.Tag("=")),
+    chomp.Token(chomp.Digit())).Run(" port = 80\n")
+// rem: ""
+// ext: Tuple2[string, string]{First: "port", Second: "80"}
+```
+
+On failure, the input including the leading whitespace is returned unchanged,
+with the inner parser's error position retained. To attach a custom expectation,
+put [`Expect`](#expect) inside the token (e.g. `Token(Expect("a port", c))`).
+Wrapping the token instead keeps the original error if leading whitespace has
+moved the failure past the start. Since `Token` also skips line endings, use
+`Delimited(Space0(), c, Space0())` when newlines are significant.
+
 ### Preceded
 
 Matches a prefix (discarded) followed by content.
