@@ -40,8 +40,8 @@ schema = 4
     packages = ["github.com/muesli/termenv"]
   [mod."github.com/purpleclay/chomp"]
     version = "v0.0.0-20240108065605-b5889a9b1ff2"
-    hash = "sha256-rugzhw6B0DxSL5ddZHm9M30CBNeEoGZQECi7NUqJcfA="
-    go = "1.22.12"
+    hash = "sha256-yl5o4WVJYtszmtxXPVRKrGum1hlWOJPSdWK1PjcaFnE="
+    go = "1.23.12"
     packages = ["github.com/purpleclay/chomp"]
     local = "../"
   [mod."github.com/rivo/uniseg"]
