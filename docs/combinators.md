@@ -14,6 +14,7 @@ chomp.Tag("Hello").Run("Hello, World!")
 - [Tag Combinators](#tag-combinators)
 - [Sequence Combinators](#sequence-combinators)
 - [Control Flow Combinators](#control-flow-combinators)
+- [Recursion](#recursion)
 - [Predicate Combinators](#predicate-combinators)
 - [Convenience Combinators](#convenience-combinators)
 - [Number Combinators](#number-combinators)
@@ -586,6 +587,49 @@ chomp.PeekNot(chomp.Tag("Hello")).Run("World!")
 chomp.PeekNot(chomp.Tag("Hello")).Run("Hello, World!")
 // error: peek_not failed
 ```
+
+---
+
+## Recursion
+
+To parse a number or a parenthesized number, the parser must be able to call itself. A named function with the signature of a combinator can do that directly. It builds the alternatives again at each level.
+
+```go
+func number(s chomp.State) (chomp.State, string, error) {
+    return chomp.First(
+        chomp.Digit(),
+        chomp.Delimited(chomp.Tag("("), number, chomp.Tag(")")),
+    )(s)
+}
+
+// In a function:
+chomp.Combinator[string](number).Run("((42)) rest")
+// rem: " rest"
+// ext: "42"
+```
+
+### Recursive
+
+To build the alternatives just once, pass a builder to `Recursive`. The builder receives a reference to the finished parser. Pass it to other combinators during construction. Running it before the builder returns panics.
+
+```go
+var value = chomp.Recursive(func(self chomp.Combinator[string]) chomp.Combinator[string] {
+    return chomp.First(
+        chomp.Digit(),
+        chomp.Delimited(chomp.Tag("("), self, chomp.Tag(")")),
+    )
+})
+
+// In a function:
+value.Run("((42)) rest")
+// rem: " rest"
+// ext: "42"
+```
+
+Both approaches have two limits.
+
+- **Left recursion.** A rule like `expr = expr "+" term` calls itself before it reads anything. It will overflow the stack. Read a term first, then zero or more pairs of a plus sign and another term. For example, use `chomp.Pair(term, chomp.ManyN(chomp.Preceded(chomp.Tag("+"), term), 0))`.
+- **Deep nesting.** Each nested call takes stack space. Go cannot recover from a stack overflow. Limit the size of untrusted input before parsing it.
 
 ---
 
