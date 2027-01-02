@@ -314,6 +314,13 @@ func TestContract_FailureNonConsuming(t *testing.T) {
 		assertFailureNonConsuming(t, "Delimited", `"Hello, World!`,
 			chomp.Delimited(chomp.Tag(`"`), chomp.Until(`"`), chomp.Tag(`"`)).Run)
 	})
+	t.Run("Token", func(t *testing.T) {
+		t.Parallel()
+		assertFailureNonConsuming(t, "Token", "  abc",
+			chomp.Token(chomp.Digit()).Run)
+		assertFailureNonConsuming(t, "Token", "",
+			chomp.Token(chomp.Digit()).Run)
+	})
 	t.Run("QuoteDouble", func(t *testing.T) {
 		t.Parallel()
 		assertFailureNonConsuming(t, "QuoteDouble", "no quotes", chomp.QuoteDouble().Run)

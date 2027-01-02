@@ -149,6 +149,109 @@ func TestDelimited(t *testing.T) {
 	}
 }
 
+func TestToken(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		input string
+		rem   string
+		ext   string
+	}{
+		{name: "NoWhitespace", input: "port", rem: "", ext: "port"},
+		{name: "LeadingWhitespace", input: "  port", rem: "", ext: "port"},
+		{name: "TrailingWhitespace", input: "port  ", rem: "", ext: "port"},
+		{name: "BothSides", input: " port ", rem: "", ext: "port"},
+		{name: "TabsNewlinesAndCarriageReturns", input: "\t\r\nport\n\t", rem: "", ext: "port"},
+		{name: "StopsAtNextValue", input: " port = 80", rem: "= 80", ext: "port"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			rem, ext, err := chomp.Token(chomp.Alpha()).Run(tt.input)
+
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
+		})
+	}
+}
+
+func TestTokenSepPairExample(t *testing.T) {
+	t.Parallel()
+
+	rem, ext, err := chomp.SepPair(
+		chomp.Token(chomp.Alpha()),
+		chomp.Token(chomp.Tag("=")),
+		chomp.Token(chomp.Digit())).Run(" port = 80\n")
+
+	requireNoError(t, err)
+	assertEqual(t, "", rem)
+	assertEqual(t, "port", ext.First)
+	assertEqual(t, "80", ext.Second)
+}
+
+func TestTokenKeepsWhitespaceMatchedByValue(t *testing.T) {
+	t.Parallel()
+
+	rem, ext, err := chomp.Token(chomp.QuoteDouble()).Run(` "hello world" `)
+
+	requireNoError(t, err)
+	assertEqual(t, "", rem)
+	assertEqual(t, "hello world", ext)
+}
+
+func TestTokenFailurePointsAfterLeadingWhitespace(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		input  string
+		offset int
+	}{
+		{name: "NoLeadingWhitespace", input: "abc", offset: 0},
+		{name: "LeadingWhitespace", input: "  abc", offset: 2},
+		{name: "LeadingNewline", input: "\nabc", offset: 1},
+		{name: "EmptyInput", input: "", offset: 0},
+		{name: "OnlyWhitespace", input: "  \n ", offset: 4},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			rem, ext, err := chomp.Token(chomp.Digit()).Run(tt.input)
+
+			requireError(t, err)
+			assertEqual(t, tt.input, rem)
+			assertEqual(t, "", ext)
+
+			var pe chomp.CombinatorParseError
+			requireErrorAs(t, err, &pe)
+			assertEqual(t, tt.offset, pe.Offset())
+		})
+	}
+}
+
+func TestTokenExpectInside(t *testing.T) {
+	t.Parallel()
+
+	_, _, err := chomp.Token(chomp.Expect("a port", chomp.Digit())).Run(" abc")
+
+	requireError(t, err)
+	assertContains(t, err.Error(), "expected a port")
+}
+
+func TestTokenExpectOutsideKeepsOriginalMessageWithLeadingWhitespace(t *testing.T) {
+	t.Parallel()
+
+	_, _, err := chomp.Expect("a port", chomp.Token(chomp.Digit())).Run(" abc")
+
+	requireError(t, err)
+	assertContains(t, err.Error(), "expected digit")
+	assertNotContains(t, err.Error(), "a port")
+}
+
 func TestFirst(t *testing.T) {
 	t.Parallel()
 

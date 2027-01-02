@@ -160,6 +160,26 @@ func Delimited[T, U, V any](left Combinator[T], str Combinator[U], right Combina
 	}
 }
 
+// Token will match a value and discard any whitespace around it, where
+// whitespace means spaces, tabs, newlines and carriage returns. Whitespace
+// is optional on both sides, and any whitespace the value matches itself,
+// such as the spaces inside a quoted string, is kept. If the value fails to
+// match, the error points to where it started, after the leading whitespace,
+// and the input is returned unchanged, including that whitespace.
+//
+// Token is equivalent to Delimited(Multispace0(), c, Multispace0()). As it
+// skips newlines, formats where a line ending matters should use
+// Delimited(Space0(), c, Space0()) instead.
+//
+//	chomp.SepPair(
+//		chomp.Token(chomp.Alpha()),
+//		chomp.Token(chomp.Tag("=")),
+//		chomp.Token(chomp.Digit())).Run(" port = 80\n")
+//	// ("", {First: "port", Second: "80"}, nil)
+func Token[T any](c Combinator[T]) Combinator[T] {
+	return Delimited(Multispace0(), c, Multispace0())
+}
+
 // QuoteDouble will match any text delimited (or surrounded) by a
 // pair of "double quotes". It stops at the first closing quote, ignoring
 // escapes. For JSON escapes, use [QuotedString].
