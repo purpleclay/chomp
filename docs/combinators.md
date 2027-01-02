@@ -247,6 +247,34 @@ chomp.Delimited(chomp.Tag("'"), chomp.Until("'"), chomp.Tag("'")).Run("'Hello, W
 // ext: "Hello, World!"
 ```
 
+### Token
+
+Matches a value and discards any whitespace around it, where whitespace means spaces, tabs, newlines and carriage returns. Whitespace is optional on both sides, and any whitespace the value matches itself, such as the spaces inside a quoted string, is kept. `Token(c)` is equivalent to `Delimited(Multispace0(), c, Multispace0())`.
+
+Without `Token`, every part of a grammar has to skip whitespace by hand, and a parser fails on the first space it wasn't written for:
+
+```go
+chomp.SepPair(chomp.Alpha(), chomp.Tag("="), chomp.Digit()).Run("port = 80")
+// err: chomp: parse error at line 1, column 5 (offset 4): expected "="
+```
+
+Wrapping each part in `Token` handles the whitespace instead:
+
+```go
+chomp.SepPair(
+    chomp.Token(chomp.Alpha()),
+    chomp.Token(chomp.Tag("=")),
+    chomp.Token(chomp.Digit())).Run(" port = 80\n")
+// rem: ""
+// ext: {First: "port", Second: "80"}
+```
+
+If the value fails to match, the error points to where it started, after the leading whitespace, and the input is returned unchanged, including that whitespace.
+
+`Token` skips newlines, so formats where a line ending matters should use `Delimited(Space0(), c, Space0())` instead, which only skips spaces and tabs.
+
+[`Expect`](#expect) belongs inside `Token`: `Token(Expect("a port", c))` renames a failure at the value, whereas `Expect("a port", Token(c))` keeps the original message when there is leading whitespace, as the failure isn't at the start of the input.
+
 ### Preceded
 
 Matches a prefix (discarded) followed by content.
