@@ -109,6 +109,130 @@ func TestRepeatSelfDefendsAgainstNonConformingInner(t *testing.T) {
 	assertEqual(t, []string(nil), ext)
 }
 
+func TestToken(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		input string
+		rem   string
+		ext   string
+	}{
+		{"NoWhitespace", "port=", "=", "port"},
+		{"Leading", " port=", "=", "port"},
+		{"Trailing", "port =", "=", "port"},
+		{"Multispace", " \t\r\nport\n\r\t =", "=", "port"},
+		{"InnerWhitespace", " \t\"hello world\" \r\nrest", "rest", "\"hello world\""},
+		{"NonWhitespaceRune", "port\u00a0=", "\u00a0=", "port"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			inner := chomp.First(chomp.Alpha(), chomp.Tag(`"hello world"`))
+			rem, ext, err := chomp.Token(inner).Run(tt.input)
+			requireNoError(t, err)
+			assertEqual(t, tt.rem, rem)
+			assertEqual(t, tt.ext, ext)
+		})
+	}
+}
+
+func TestTokenConfigEntry(t *testing.T) {
+	t.Parallel()
+
+	rem, ext, err := chomp.SepPair(
+		chomp.Token(chomp.Alpha()),
+		chomp.Token(chomp.Tag("=")),
+		chomp.Token(chomp.Digit()),
+	).Run(" port = 80\n")
+	requireNoError(t, err)
+	assertEqual(t, "", rem)
+	assertEqual(t, "port", ext.First)
+	assertEqual(t, "80", ext.Second)
+}
+
+func TestTokenQuotedString(t *testing.T) {
+	t.Parallel()
+
+	rem, ext, err := chomp.Token(chomp.QuotedString()).Run(" \"hello world\"\t!")
+	requireNoError(t, err)
+	assertEqual(t, "!", rem)
+	assertEqual(t, "hello world", ext)
+}
+
+func TestTokenTypedResult(t *testing.T) {
+	t.Parallel()
+
+	rem, ext, err := chomp.Token(chomp.Value(chomp.Tag("true"), true)).Run(" \ttrue\n!")
+	requireNoError(t, err)
+	assertEqual(t, "!", rem)
+	assertEqual(t, true, ext)
+}
+
+func TestTokenFailure(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		input string
+		at    int
+	}{
+		{"NoWhitespace", "123", 0},
+		{"Leading", " \t123", 2},
+		{"WhitespaceOnly", " \r\n", 3},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			rem, ext, err := chomp.Token(chomp.Alpha()).Run(tt.input)
+			requireError(t, err)
+			assertEqual(t, tt.input, rem)
+			assertEqual(t, "", ext)
+
+			var pe chomp.CombinatorParseError
+			if !errors.As(err, &pe) {
+				t.Fatalf("expected a parse error, got %v", err)
+			}
+			assertEqual(t, tt.at, pe.Offset())
+		})
+	}
+}
+
+func TestTokenExpect(t *testing.T) {
+	t.Parallel()
+
+	_, _, inside := chomp.Token(chomp.Expect("a port", chomp.Alpha())).Run(" 123")
+	requireError(t, inside)
+	if !strings.Contains(inside.Error(), "expected a port") {
+		t.Fatalf("expected custom message, got %v", inside)
+	}
+	_, _, outside := chomp.Expect("a port", chomp.Token(chomp.Alpha())).Run(" 123")
+	requireError(t, outside)
+	if strings.Contains(outside.Error(), "expected a port") {
+		t.Fatalf("expected original message, got %v", outside)
+	}
+}
+
+func TestTokenCut(t *testing.T) {
+	t.Parallel()
+
+	rem, ext, err := chomp.First(
+		chomp.Token(chomp.Cut(chomp.Tag("port"))),
+		chomp.Rest(),
+	).Run(" other")
+	requireError(t, err)
+	assertEqual(t, " other", rem)
+	assertEqual(t, "", ext)
+	var ce chomp.CutError
+	if !errors.As(err, &ce) {
+		t.Fatalf("expected CutError, got %v", err)
+	}
+}
+
 func TestDelimited(t *testing.T) {
 	t.Parallel()
 

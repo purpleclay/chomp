@@ -160,6 +160,16 @@ func Delimited[T, U, V any](left Combinator[T], str Combinator[U], right Combina
 	}
 }
 
+// Token matches a combinator surrounded by optional whitespace (space, tab,
+// newline, carriage return), discarding only the surrounding whitespace.
+// It is equivalent to Delimited(Multispace0(), c, Multispace0()).
+//
+//	chomp.Token(chomp.Alpha()).Run("  port = 80")
+//	// ("= 80", "port", nil)
+func Token[T any](c Combinator[T]) Combinator[T] {
+	return Delimited(Multispace0(), c, Multispace0())
+}
+
 // QuoteDouble will match any text delimited (or surrounded) by a
 // pair of "double quotes". It stops at the first closing quote, ignoring
 // escapes. For JSON escapes, use [QuotedString].
